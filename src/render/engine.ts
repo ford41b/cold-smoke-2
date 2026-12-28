@@ -163,9 +163,10 @@ export class Engine {
 
   private w = 0;
   private h = 0;
+  private dpr = 0;
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
-    this.w = w; this.h = h;
+    this.w = w; this.h = h; this.dpr = devicePixelRatio || 1;
     let pr = Math.min(devicePixelRatio || 1, this.q.scale);
     const px = w * h * pr * pr;
     if (px > this.q.maxPx) pr *= Math.sqrt(this.q.maxPx / px);
@@ -188,6 +189,16 @@ export class Engine {
     this.dynScale = 0.9;
     this.resize();
   }
+  restore() {
+    const base = QUALITY[this.q.name];
+    if (!base) return;
+    this.q = { ...base };
+    this.terrain.setSplit(this.q.split);
+    this.patchOn = true;
+    this.forest.retune(this.q);
+    this.dynScale = 1;
+    this.resize();
+  }
 
   /** stream terrain without drawing (loading screen) */
   stream(x: number, y: number, z: number) {
@@ -197,10 +208,10 @@ export class Engine {
 
   render(dt: number) {
     // done here, not in the event, so a cleared canvas is never shown
-    if (this.stale) {
+    if (this.stale || (devicePixelRatio || 1) !== this.dpr) {
       this.stale = false;
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-      if (w > 0 && h > 0 && (w !== this.w || h !== this.h)) this.resize();
+      if (w > 0 && h > 0 && (w !== this.w || h !== this.h || (devicePixelRatio || 1) !== this.dpr)) this.resize();
     }
     this.time += dt;
     U.time.value = this.time;

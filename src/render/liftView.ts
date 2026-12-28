@@ -234,10 +234,14 @@ export class LiftView {
       if (i) { const y0 = this.sample(R, s); this.frame(out, y0.x - l.rx * g.gauge, y0.y - g.drop, y0.z - l.rz * g.gauge, l.dx, l.dz, 0, 0); return { s, up: u < half, k: e }; }
     } else s = (l.t + (i / l.count) * R.len) % R.len;
     const p = this.sample(R, s), up = s < R.up;
-    const a = this.sample(R, s + 1.2), b = this.sample(R, s - 1.2);
-    let hx = a.x - b.x, hz = a.z - b.z;
-    const hl = Math.hypot(hx, hz) || 1;
-    hx /= hl; hz /= hl;
+    let hx: number, hz: number;
+    if (l.def.kind === 'tram') { hx = l.dx; hz = l.dz; }
+    else {
+      const a = this.sample(R, s + 1.2), b = this.sample(R, s - 1.2);
+      hx = a.x - b.x; hz = a.z - b.z;
+      const hl = Math.hypot(hx, hz) || 1;
+      hx /= hl; hz /= hl;
+    }
     const h = hash2(i, l.count), t = this.time;
     const amp = swing ? 0.016 + this.wind * 0.0042 : 0;
     const pitch = Math.sin(t * 1.35 + h * 20) * amp * 1.2 + (l.def.kind === 'tbar' ? 0 : 0.02), roll = Math.sin(t * 0.9 + h * 9) * amp + this.wind * 0.004 * Math.sin(this.windYaw - Math.atan2(hx, -hz));
@@ -290,7 +294,7 @@ export class LiftView {
               const x = e[12] + (k ? 0.34 : -0.34) * l.rx - l.dx * 1.5, z = e[14] + (k ? 0.34 : -0.34) * l.rz - l.dz * 1.5;
               this.q.makeRotationY(Math.atan2(l.dx, l.dz)).setPosition(x, this.w.heightAt(x, z), z);
             } else this.q.multiplyMatrices(this.m, new THREE.Matrix4().makeTranslation((k - (g.seats - 1) / 2) * g.pitch, 0, 0));
-            f.put(this.q);
+            f.put(this.q, i * 17 + k * 3 + lap * 101);
           }
         }
         l.chairs.count = n;
@@ -307,7 +311,7 @@ export class LiftView {
       const s = (l.t + i * 11.2) % (l.len - 3), x = l.def.bottom[0] + l.dx * s, z = l.def.bottom[1] + l.dz * s;
       this.q.makeRotationY(Math.atan2(l.dx, l.dz)).setPosition(x, this.w.heightAt(x, z) + 0.07, z);
       const k = i % 3 ? 0.72 : 1;
-      f.put(this.q.multiply(new THREE.Matrix4().makeScale(k, k, k)));
+      f.put(this.q.multiply(new THREE.Matrix4().makeScale(k, k, k)), i);
     }
     f.end();
   }

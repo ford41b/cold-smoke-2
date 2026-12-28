@@ -3,7 +3,7 @@
 import { mulberry32 } from '../core/noise.ts';
 
 export interface BoardArt { seed: number; style: number; a: number; b: number; c: number; brand: string; text?: string; stickers?: number }
-export const ART_STYLES = ['Ridgeline', 'Contour', 'Ember', 'Stripes', 'Moonrise', 'Shards', 'Pines', 'Plain'] as const;
+export const ART_STYLES = ['Ridgeline', 'Contour', 'Ember', 'Stripes', 'Moonrise', 'Shards', 'Pines', 'Plain', 'Pro model'] as const;
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -75,6 +75,17 @@ function panel(g: CanvasRenderingContext2D, W: number, H: number, art: BoardArt,
     case 6:
       for (let i = 0; i < 34; i++) { const x = (i / 34) * W + r() * 12, h = H * (0.35 + r() * 0.5); g.fillStyle = i % 3 ? B : C; g.beginPath(); g.moveTo(x, H - h); for (let k = 1; k < 6; k++) { g.lineTo(x + k * 3.4 - 1.5, H - h + (h * k) / 5); g.lineTo(x + k * 2, H - h + (h * k) / 5); } g.lineTo(x - 10, H); g.lineTo(x - 17, H); g.fill(); }
       break;
+    case 8: {
+      const q = g.createLinearGradient(0, 0, W, H);
+      q.addColorStop(0, A); q.addColorStop(0.5, B); q.addColorStop(1, A);
+      g.fillStyle = q; g.fillRect(0, 0, W, H);
+      g.strokeStyle = C; g.lineWidth = 3;
+      g.strokeRect(W * 0.04, H * 0.12, W * 0.92, H * 0.76);
+      g.fillStyle = C; g.globalAlpha = 0.18;
+      for (let i = 0; i < 5; i++) { const x = W * (0.14 + i * 0.18); g.beginPath(); g.moveTo(x, H * 0.12); g.lineTo(x + 36, H * 0.12); g.lineTo(x - 16, H * 0.88); g.lineTo(x - 52, H * 0.88); g.fill(); }
+      g.globalAlpha = 1;
+      break;
+    }
     default:
       g.fillStyle = B; g.fillRect(W * 0.06, H * 0.46, W * 0.88, H * 0.08);
   }

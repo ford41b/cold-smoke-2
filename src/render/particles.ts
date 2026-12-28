@@ -108,6 +108,7 @@ export class Snowfall {
   mesh: InstanceType<typeof THREE.Mesh>;
   amount = uniform(0);
   camVel = uniform(new THREE.Vector3());
+  windOff = uniform(new THREE.Vector3());
   private cap: number;
   private g: InstanceType<typeof THREE.InstancedBufferGeometry>;
   constructor(cap: number) {
@@ -123,7 +124,7 @@ export class Snowfall {
     const fall = float(1.1).add(S.w.mul(0.9));
     const vel = vec3(U.wind.x, fall.negate(), U.wind.z);
     const sway = vec3(sin(U.time.mul(1.7).add(S.x.mul(40))), 0, cos(U.time.mul(1.3).add(S.z.mul(40)))).mul(0.35);
-    const p0 = S.xyz.mul(L).add(vel.mul(U.time)).add(sway);
+    const p0 = S.xyz.mul(L).add(vec3(this.windOff.x, fall.negate().mul(U.time), this.windOff.z)).add(sway);
     const rel = fract(p0.sub(cameraPosition).div(L).add(0.5)).sub(0.5).mul(L);
     const p = cameraPosition.add(rel);
     const V = normalize(rel.negate());
@@ -146,6 +147,9 @@ export class Snowfall {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 22;
     this.set(0);
+  }
+  step(dt: number) {
+    if (dt > 0) this.windOff.value.addScaledVector(U.wind.value, dt);
   }
   set(v: number) {
     this.amount.value = v;

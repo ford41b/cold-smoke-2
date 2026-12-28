@@ -386,6 +386,10 @@ export class Forest {
   }
   resetSnow() {
     this.brushed.clear();
+    if (this.set) {
+      for (let k = 0; k < 4; k++) this.near[k].fill(this.set.near, (q) => q === k, this.loadAt);
+      this.mid.fill(this.set.mid, () => true);
+    }
   }
 
   retune(q: Quality) {
