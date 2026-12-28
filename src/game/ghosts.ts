@@ -99,7 +99,7 @@ export class GhostRider {
     m.leg = flags & 1 ? 0.72 : 0.86 - Math.abs(m.edge) * 0.16;
     m.com = { x, y: m.pos.y + m.leg, z };
     w.normalAt(x, z, 1.2, m.n);
-    (this.a as any).take((this.a as any).cur); Object.assign((this.a as any).prev, (this.a as any).cur); (this.a as any).interp(1);
+    this.a.sync();
     this.a.animate(Math.max(dt, 0.0001));
   }
   show(v: boolean) { this.a.mesh.group.visible = v; }

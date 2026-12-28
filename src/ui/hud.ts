@@ -142,6 +142,17 @@ export class Hud {
     this.ptr.style.setProperty('--rot', off ? `${(Math.atan2(y - H / 2, x - W / 2) * 180) / Math.PI - 90}deg` : '0deg');
     set(this.ptr.lastElementChild as HTMLElement, label || `${Math.round(dist)} m`);
   }
+  // ---- control hints: a thumb showing the move, until you have made it
+  private hintEl: HTMLElement | null = null;
+  hint(k: 'lean' | 'brake' | 'load' | 'spin' | 'grab' | null) {
+    this.hintEl?.remove();
+    this.hintEl = null;
+    const touch = this.g.input.usedTouch || matchMedia('(pointer: coarse)').matches;
+    if (!k || !touch) return;
+    const left = (k === 'lean' || k === 'brake') !== this.g.save.settings.input.swap;
+    this.hintEl = div(`hint ${left ? 'l' : 'r'} h-${k}`, div('pad'), h('i'));
+    this.el.append(this.hintEl);
+  }
   /** dip to white-out and back; the swap happens while the view is hidden */
   private veil = div('veil');
   cover(swap: () => void, t = 0.22) {

@@ -15,6 +15,11 @@ import { Progress } from './progress.ts';
 import { Crowd } from './crowd.ts';
 import { Replay } from './replay.ts';
 import { Events } from './events.ts';
+import { Scout } from './scout.ts';
+import { Social } from './social.ts';
+import { Avalanche } from './avalanche.ts';
+import { Tutorial } from './tutorial.ts';
+import { Photo } from './photo.ts';
 import { levelFor } from './content.ts';
 import { Resort } from '../world/resort.ts';
 import { ResortView } from '../render/resort.ts';
@@ -63,6 +68,11 @@ export class Game {
   crowd!: Crowd;
   replay!: Replay;
   events!: Events;
+  scout!: Scout;
+  social!: Social;
+  slide!: Avalanche;
+  tut!: Tutorial;
+  photo!: Photo;
   /** pin the weather for replays and contests */
   wxHold: Partial<Weather> | null = null;
   resort!: Resort;
@@ -89,7 +99,7 @@ export class Game {
   seated = false;
   hooks = {
     land: [] as ((i: LandInfo) => void)[], bail: [] as ((cause: string, speed: number) => void)[], pop: [] as (() => void)[], takeoff: [] as (() => void)[], getUp: [] as (() => void)[],
-    brush: [] as ((x: number, z: number) => void)[], near: [] as (() => void)[], frame: [] as ((dt: number) => void)[], action: [] as ((a: Action) => boolean | void)[], day: [] as (() => void)[],
+    brush: [] as ((x: number, z: number) => void)[], near: [] as (() => void)[], frame: [] as ((dt: number) => void)[], action: [] as ((a: Action) => boolean | void)[], day: [] as (() => void)[], /** after the frame is drawn */ post: [] as (() => void)[],
   };
   private frames: number[] = [];
   private adaptT = 0;
@@ -137,7 +147,12 @@ export class Game {
     this.crowd = new Crowd(this, q.name === 'low' ? 4 : q.name === 'medium' ? 6 : 9);
     this.replay = new Replay(this);
     this.events = new Events(this);
-    this.systems.push(this.crowd, this.events);
+    this.scout = new Scout(this);
+    this.social = new Social(this);
+    this.slide = new Avalanche(this);
+    this.tut = new Tutorial(this);
+    this.photo = new Photo(this);
+    this.systems.push(this.crowd, this.events, this.scout, this.social, this.slide, this.tut);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
@@ -327,7 +342,7 @@ export class Game {
   award(note: string, pts: number) { this.judge.award(pts, note); }
   stat(k: string, v: number) { this.save.stats[k] = (this.save.stats[k] ?? 0) + v; }
 
-  persist() { writeSave(this.save); }
+  persist() { if (!(window as any).noPersist) writeSave(this.save); }
 
   // ------------------------------------------------------------- frame
   start() {
@@ -370,6 +385,8 @@ export class Game {
     if (e.dynScale > 0.72) { e.dynScale -= 0.1; e.resize(); return; }
     if (this.shed >= 5) return;
     this.shed++;
+    // start lower next time instead of stuttering down again
+    if (this.shed >= 3) { const T = ['low', 'medium', 'high', 'ultra'], i = T.indexOf(e.q.name); if (i > 0) try { localStorage.setItem('coldsmoke.tier', T[i - 1]); } catch { /* private mode */ } }
     e.shed(this.shed);
     if (this.shed === 1) this.density *= 0.65;
     if (this.shed === 4) { this.density *= 0.6; }
@@ -411,7 +428,7 @@ export class Game {
     if (!this.noDraw) this.spray.flush();
     this.audio(real, dt);
     this.eng.syncTracked(this.snow);
-    if (!this.noDraw) this.eng.render(dt); else { this.eng.time += dt; U.time.value = this.eng.time; }
+    if (!this.noDraw) { this.eng.render(dt); for (const f of this.hooks.post) f(); } else { this.eng.time += dt; U.time.value = this.eng.time; }
   }
   /** headless playtests advance without drawing */
   noDraw = false;

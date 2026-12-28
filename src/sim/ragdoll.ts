@@ -57,6 +57,12 @@ export class Ragdoll {
     this.acc = 0;
   }
 
+  /** drag every joint toward a velocity (moving snow) */
+  push(vx: number, vy: number, vz: number, k = 0.35) {
+    const h = 1 / 120, v = [vx, vy, vz];
+    for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) { const o = i * 3 + a, c = (this.p[o] - this.q[o]) / h; this.q[o] = this.p[o] - (c + (v[a] - c) * k) * h; }
+  }
+
   update(dt: number) {
     this.acc = Math.min(this.acc + dt, 0.05);
     while (this.acc >= 1 / 120) { this.step(1 / 120); this.acc -= 1 / 120; }

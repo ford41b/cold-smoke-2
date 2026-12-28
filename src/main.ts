@@ -1,19 +1,71 @@
-import { QUALITY } from './render/engine.ts';
+import { QUALITY, type Quality } from './render/engine.ts';
 import { Game } from './game/game.ts';
+import { Menu } from './ui/menu.ts';
+import { paintMap } from './ui/map.ts';
+import { applyLook } from './ui/settings.ts';
+import { decodeGhost } from './game/ghosts.ts';
 
-const q = new URLSearchParams(location.search);
-const canvas = document.getElementById('view') as HTMLCanvasElement;
-const $ = (id: string) => document.getElementById(id) as HTMLElement;
-const ui = { touch: $('touch'), hud: $('hud'), menu: $('menu') };
-if (q.has('lab')) import('./dev/lab.ts').then((m) => m.lab(canvas, q));
-else {
+const q = new URLSearchParams(location.search), $ = (id: string) => document.getElementById(id) as HTMLElement;
+const canvas = $('view') as HTMLCanvasElement, ui = { touch: $('touch'), hud: $('hud'), menu: $('menu') };
+
+/** First guess at a tier; frame times correct it from there. */
+function tier(saved: string): Quality['name'] {
+  if (saved !== 'auto') return saved as Quality['name'];
+  const learned = localStorage.getItem('coldsmoke.tier') as Quality['name'] | null;
+  if (learned && learned in QUALITY) return learned;
+  const n = navigator as any, cores = n.hardwareConcurrency ?? 4, mem = n.deviceMemory ?? 6, phone = matchMedia('(pointer: coarse)').matches;
+  if (mem <= 3 || cores <= 4 && phone && mem <= 4) return 'low';
+  return phone && (cores < 8 && !/iPhone|iPad|Mac/.test(n.userAgent) || mem <= 4) ? 'medium' : 'high';
+}
+
+async function boot() {
   const g = new Game(canvas, ui);
   (window as any).game = g;
   if (q.has('manual')) g.manual = true;
-  await g.boot(QUALITY[(q.get('q') || 'high') as 'high'], q.has('gl'), () => {});
-  await g.settle();
-  g.scene = 'ride';
+  const fill = $('boot-fill'), text = $('boot-text');
+  let shown = 0;
+  const show = (p: number, what: string) => { shown = Math.max(shown, p); fill.style.transform = `scaleX(${shown.toFixed(3)})`; if (text.textContent !== what) text.textContent = what; };
+  const S = g.save.settings;
+  applyLook(S);
+  await g.boot(QUALITY[(q.get('q') as 'high') || tier(S.quality)], q.has('gl'), show);
+  const menu = new Menu(g, ui.menu);
+  (window as any).menu = menu;
+  if (q.has('ride')) { g.scene = 'ride'; }
+  else menu.toHub();
+  g.tick(0);
+  await g.settle(9000, (p) => show(0.75 + p * 0.25, p < 1 ? 'Grooming the snow' : 'Lifts are turning'));
+  // the first frame compiles shaders; hide that behind the board
+  g.tick(1 / 60);
+  await new Promise((r) => requestAnimationFrame(() => r(0)));
   g.start();
-  $('boot').remove();
+  if (!q.has('ride')) menu.open('hub');
+  const b = $('boot');
+  b.classList.add('gone');
+  setTimeout(() => b.remove(), 500);
   (window as any).ready = true;
+
+  // sound, full screen and landscape need a finger on the glass first
+  const wake = () => {
+    g.snd.start();
+    if (!g.music.playing) g.music.play(Math.floor(g.save.day + g.save.seed) % 6);
+    const el = document.documentElement as any, phone = matchMedia('(pointer: coarse)').matches, app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    if (phone && !app && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
+  };
+  for (const e of ['pointerup', 'keydown'] as const) window.addEventListener(e, wake, { once: e === 'keydown', capture: true });
+
+  // paint the trail map while nobody is looking
+  const step = paintMap(g.world), idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 60)), more = () => { if (!step()) idle(more); };
+  idle(more);
+
+  const hash = location.hash.match(/^#r=(.+)$/);
+  if (hash) { history.replaceState(null, '', location.pathname + location.search); const d = await decodeGhost(hash[1]); if (d && (g.world.trails.some((t) => t.def.id === d.id) || /^[a-z]+$/.test(d.id))) menu.open('race', d); }
+  if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  setInterval(() => { if (!document.hidden && g.scene !== 'boot') g.persist(); }, 20000);
 }
+
+if (q.has('lab')) import('./dev/lab.ts').then((m) => m.lab(canvas, q));
+else boot().catch((e) => {
+  console.error(e);
+  const t = $('boot-text');
+  if (t) t.textContent = !(window as any).WebGL2RenderingContext ? 'This browser has no WebGL 2, which the mountain needs. Try an up-to-date Chrome, Safari or Firefox.' : 'Something went wrong opening the mountain. Reload to try again.';
+});

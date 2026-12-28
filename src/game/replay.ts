@@ -255,10 +255,15 @@ export class Replay implements System {
 
   // ------------------------------------------------------------- video
   get canFilm() { return typeof MediaRecorder !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype; }
-  /** Record whatever is on the canvas, with sound, until the returned stop is called. */
-  film(): (() => Promise<File | null>) | null {
+  /** Record the picture with sound until the returned stop is called. `over` paints titles onto each frame. */
+  film(over?: (x: CanvasRenderingContext2D, w: number, h: number) => void): (() => Promise<File | null>) | null {
     if (!this.canFilm) return null;
-    const g = this.g, st = (g.canvas as any).captureStream(30) as MediaStream, A = g.snd.tap();
+    const g = this.g, cv = document.createElement('canvas'), src = g.canvas, k = Math.min(1, 1280 / src.width);
+    cv.width = Math.round((src.width * k) / 2) * 2; cv.height = Math.round((src.height * k) / 2) * 2;
+    const x = cv.getContext('2d', { alpha: false })!;
+    const paint = () => { x.drawImage(src, 0, 0, cv.width, cv.height); over?.(x, cv.width, cv.height); };
+    paint();
+    const st = (cv as any).captureStream(30) as MediaStream, A = g.snd.tap();
     if (A) for (const t of A.stream.getAudioTracks()) st.addTrack(t);
     const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     if (!type) return null;
@@ -266,7 +271,10 @@ export class Replay implements System {
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     rec.start(500);
     this.recorder = rec;
+    g.hooks.post.push(paint);
     return () => new Promise((res) => {
+      const at = g.hooks.post.indexOf(paint);
+      if (at >= 0) g.hooks.post.splice(at, 1);
       rec.onstop = () => { this.recorder = null; const ext = type.includes('mp4') ? 'mp4' : 'webm'; res(parts.length ? new File(parts, `cold-smoke.${ext}`, { type: type.split(';')[0] }) : null); };
       if (rec.state === 'inactive') { res(null); return; }
       rec.stop();

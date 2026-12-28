@@ -105,6 +105,9 @@ export class Actor {
     this.interp(this.acc / DT);
   }
 
+  /** set the pose straight from the sim: ghosts and starting gates */
+  sync() { this.take(this.cur); Object.assign(this.prev, this.cur); this.interp(1); }
+
   private interp(k: number) {
     const a = this.prev, b = this.cur;
     this.pos.set(lerp(a.px, b.px, k), lerp(a.py, b.py, k), lerp(a.pz, b.pz, k));

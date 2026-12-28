@@ -473,6 +473,6 @@ export class ResortView {
     });
     void this.stormOpen;
   }
-  catPos(i: number) { const e = this.cats[i].matrix.elements; return { x: e[12], y: e[13], z: e[14] }; }
+  catPos(i: number) { const e = this.cats[i].matrix.elements; return { x: e[12], y: e[13], z: e[14], yaw: Math.atan2(e[8], -e[10]) }; }
 }
 void vec4; void mix; void attribute; void positionLocal; void smoothstep; void tclamp; void dot; void cameraPosition; void max; void fract; void abs; void VILLAGE; void clamp01; void U;

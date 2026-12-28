@@ -157,6 +157,19 @@ export class Lifts {
     g.hero.place(x, z, Math.atan2(a.x - x, -(a.z - z)), speed);
     g.cam.snap(g.hero);
     this.lastLift = id;
+    g.save.at = id;
+  }
+
+  /** Leave the chair without arriving: menus and fast travel. */
+  abandon() {
+    const r = this.ride, g = this.g;
+    if (!r) return;
+    r.done = true; r.l.running = true;
+    this.ride = null;
+    this.mateSeat = [null, null];
+    for (const m of this.mates) m.group.visible = false;
+    g.hero.seat = null; g.seated = false; g.camera = null; g.input.lookOn = false;
+    g.hud.hush();
   }
 
   private unload() {

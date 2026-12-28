@@ -34,7 +34,8 @@ export interface Result { title: string; kind: string; entries: Entry[]; place: 
 
 interface Racer { a: Actor; ap: Autopilot; id: string; name: string; skill: number; done: number; down: number; s: number }
 export interface Trial { type: 'line' | 'trail'; id: string; name: string; line?: Line; trail?: TrailLine; gate: number; t: number; on: boolean; pen: number; rec: GhostRecorder; ghost: GhostRider | null; free: boolean; far: number; splits: number[] }
-interface Contest { kind: Discipline; title: string; stop?: Stop; weekly?: boolean; powder?: boolean; trail: TrailLine; s0: number; s1: number; off: number; run: number; runs: number; mine: number[]; field: Entry[]; racers: Racer[]; t: number; state: 'count' | 'run' | 'score'; hold: number; dropped: boolean }
+export interface ConOpts { stop?: Stop; weekly?: boolean; powder?: boolean; duel?: string; trail?: string }
+interface Contest extends ConOpts { kind: Discipline; title: string; line: TrailLine; s0: number; s1: number; off: number; run: number; runs: number; mine: number[]; field: Entry[]; racers: Racer[]; t: number; state: 'count' | 'run' | 'score'; hold: number; dropped: boolean }
 
 export const lineKnown = (g: Game, l: Line) => g.save.spotted.includes(l.id) || g.save.lines[l.id] !== undefined;
 export const medal = (l: Line, t: number) => (t <= l.gold ? 3 : t <= l.silver ? 2 : t <= l.bronze ? 1 : 0);
@@ -203,27 +204,28 @@ export class Events implements System {
   /** Where the powder day dash happens, by what you can reach. */
   dash(): TrailLine { const l = this.g.level(); return this.g.world.trail(l < 5 ? 'lantern' : l < 8 ? 'slow_burn' : l < 11 ? 'wide_open' : l < 16 ? 'north_chute' : 'smoke_signal'); }
 
-  contest(kind: Discipline, o: { stop?: Stop; weekly?: boolean; powder?: boolean } = {}) {
+  contest(kind: Discipline, o: ConOpts = {}) {
     const g = this.g;
     this.cancel();
-    const id = o.powder ? this.dash().def.id : kind === 'boardercross' ? 'rattler' : kind === 'freeride' ? (g.level() >= 14 ? 'smoke_signal' : g.level() >= 11 ? 'north_chute' : g.level() >= 8 ? 'corona' : 'lantern') : 'foundry';
+    const id = o.trail ?? (o.powder ? this.dash().def.id : kind === 'boardercross' ? 'rattler' : kind === 'freeride' ? (g.level() >= 14 ? 'smoke_signal' : g.level() >= 11 ? 'north_chute' : g.level() >= 8 ? 'corona' : 'lantern') : 'foundry');
     const t = g.world.trail(id), f = (q: string) => { const F = g.world.features.find((z) => z.id === q)!; return g.world.nearestOn(t, F.x, F.z, 90)!; };
     let s0 = 6, s1 = t.len - 55, off = 0;
     if (kind === 'bigair') { const k = f('fk3'); s0 = k.s - 62; s1 = k.s + 62; off = k.off; }
     if (kind === 'slopestyle') off = -13;
     if (kind === 'halfpipe') { const k = f('pipe'); s0 = k.s - 12; s1 = k.s + 162; off = k.off; }
     const seed = g.save.seed + g.save.day * 13 + (o.stop ? o.stop.level * 101 + (g.save.stats['try_' + o.stop.id] ?? 0) * 7 : 3);
-    const race = kind === 'boardercross' || !!o.powder;
-    this.con = { kind, title: o.stop?.name ?? (o.powder ? 'First Tracks Dash' : `Weekly ${DISC[kind].name}`), ...o, trail: t, s0, s1, off, run: 0, runs: race ? 1 : DISC[kind].runs, mine: [], field: race ? [] : this.field(kind, seed, o.stop?.edge ?? 0), racers: [], t: 0, state: 'count', hold: 0, dropped: false };
+    const race = kind === 'boardercross' || !!o.powder, solo = !!o.duel;
+    this.con = { kind, title: o.stop?.name ?? (o.duel ? `You against ${rival(o.duel).name}` : o.powder ? 'First Tracks Dash' : `Weekly ${DISC[kind].name}`), ...o, line: t, s0, s1, off, run: 0, runs: race ? 1 : DISC[kind].runs, mine: [], field: race ? [] : this.field(kind, seed, o.stop?.edge ?? 0), racers: [], t: 0, state: 'count', hold: 0, dropped: false };
     if (o.stop) g.stat('try_' + o.stop.id, 1);
     if (race) {
-      const who = [...RIVALS].sort((a, b) => hash(a.id, seed) - hash(b.id, seed)).slice(0, 3);
+      const who = solo ? [rival(o.duel!)] : [...RIVALS].sort((a, b) => hash(a.id, seed) - hash(b.id, seed)).slice(0, 3), wide = t.def.width >= 28;
       for (const [i, r] of who.entries()) {
         const a = new Actor(g.world, g.snow, { outfit: { ...g.hero.mesh.outfit, ...r.o }, art: r.art }), ap = new Autopilot(g.world, t);
         a.sim.assist = 'full';
-        ap.jump = kind === 'boardercross';
-        ap.offset = (i < 1 ? -1.5 : i) * (kind === 'boardercross' ? 2.1 : 5.5);
-        ap.amp = o.powder ? 3 + i : 0; ap.wave = 58 + i * 9; ap.phase = i * 2;
+        ap.jump = t.def.id === 'rattler';
+        ap.avoid = !t.def.grade;
+        ap.offset = (i < 1 ? -1.5 : i) * (wide ? 4.5 : 2.1);
+        ap.amp = wide ? 2.5 + i : 0; ap.wave = 58 + i * 9; ap.phase = i * 2;
         g.eng.scene.add(a.mesh.group);
         this.con.racers.push({ a, ap, id: r.id, name: r.name, skill: clamp01(this.skill(r.id) + (o.stop?.edge ?? 0) + (r.style === 'racing' ? 0.06 : 0)), done: 0, down: 0, s: 0 });
       }
@@ -235,14 +237,14 @@ export class Events implements System {
   }
   /** to the start, with a count */
   private gate() {
-    const g = this.g, C = this.con!, p = C.trail.at(C.s0, C.off + (C.racers.length ? 0.4 : 0)), q = C.trail.at(C.s0 + 12, C.off), yaw = Math.atan2(q.x - p.x, -(q.z - p.z));
+    const g = this.g, C = this.con!, p = C.line.at(C.s0, C.off + (C.racers.length ? 0.4 : 0)), q = C.line.at(C.s0 + 12, C.off), yaw = Math.atan2(q.x - p.x, -(q.z - p.z));
     g.hero.place(p.x, p.z, yaw, 0);
     g.hero.sim.mode = 'held';
     g.cam.snap(g.hero);
-    C.racers.forEach((r, i) => { const o = [-4, 4, 7.6][i], z = C.trail.at(C.s0 + 0.5, o); r.a.place(z.x, z.z, yaw, 0); r.a.sim.mode = 'held'; r.ap.s = C.s0; r.done = 0; r.down = 0; });
+    C.racers.forEach((r, i) => { const o = [-4, 4, 7.6][i], z = C.line.at(C.s0 + 0.5, o); r.a.place(z.x, z.z, yaw, 0); r.a.sim.mode = 'held'; r.ap.s = C.s0; r.done = 0; r.down = 0; });
     C.state = 'count'; C.hold = 3.2; C.t = 0; C.dropped = false;
     g.judge.resetRun();
-    this.build([[C.trail.at(C.s0 + 4, C.off).x, C.trail.at(C.s0 + 4, C.off).z], [C.trail.at(C.s1, C.off * 0.4).x, C.trail.at(C.s1, C.off * 0.4).z]], C.racers.length ? 9.5 : 6);
+    this.build([[C.line.at(C.s0 + 4, C.off).x, C.line.at(C.s0 + 4, C.off).z], [C.line.at(C.s1, C.off * 0.4).x, C.line.at(C.s1, C.off * 0.4).z]], C.racers.length ? 9.5 : 6);
     g.scene = 'ride';
   }
   mineNow(): number {
@@ -272,7 +274,7 @@ export class Events implements System {
     }
     if (C.state !== 'run') return;
     C.t += dt;
-    const hit = g.world.nearestOn(C.trail, h.pos.x, h.pos.z, 120), s = hit?.s ?? 0;
+    const hit = g.world.nearestOn(C.line, h.pos.x, h.pos.z, 120), s = hit?.s ?? 0;
     // the other riders
     for (const r of C.racers) {
       const a = r.a;
@@ -284,6 +286,7 @@ export class Events implements System {
         a.step(dt, () => { Object.assign(a.input, r.ap.update(a.sim, 1 / 120)); });
       }
       a.animate(dt);
+      a.sim.obstacles = null;
       const near = a.pos.distanceToSquared(g.eng.camera.position) < 90 * 90;
       a.fx(dt, g.spray, near ? g.eng.tracks : null, g.density * 0.6);
       if (C.powder) g.snow.addTrack(a.pos.x, a.pos.z, 40);
@@ -325,7 +328,7 @@ export class Events implements System {
   }
   private finish(E: Entry[], mine: number, unit: 'pts' | 'time') {
     const g = this.g, C = this.con!, place = E.findIndex((e) => e.me) + 1, n = E.length, k = (n - place) / (n - 1), st = C.stop, sv = g.save;
-    let xp = Math.round(60 + 260 * k + (C.powder ? 120 : 0)), cash = Math.round((st ? st.purse : C.powder ? 180 : 110) * [1, 0.6, 0.4, 0.2, 0.1][Math.min(place - 1, 4)]);
+    let xp = Math.round(60 + 260 * k + (C.powder ? 120 : 0)), cash = Math.round((st ? st.purse : C.duel ? 60 : C.powder ? 180 : 110) * [1, 0.6, 0.4, 0.2, 0.1][Math.min(place - 1, 4)]);
     let best = false, note = '';
     if (C.weekly) {
       const key = `w${g.day.season}_${g.day.week}`, was = sv.events[key];
@@ -345,14 +348,14 @@ export class Events implements System {
     const foes = E.filter((e) => RIVALS.some((r) => r.id === e.id));
     for (const f of foes) { const q = (sv.rivals[f.id] ??= { met: 0, beat: 0, lost: 0 }); if (E.indexOf(f) + 1 > place) q.beat++; else q.lost++; }
     const f = foes[Math.floor(Math.random() * foes.length)], L = f ? rival(f.id).lines : null, won = f ? E.indexOf(f) + 1 > place : false;
-    g.prog.emit('contest', { place, kind: C.kind, final: st?.id === 't6' });
+    if (!C.duel) g.prog.emit('contest', { place, kind: C.kind, final: st?.id === 't6' });
     g.prog.xp(xp); g.prog.cash(cash);
-    g.stat('contests', 1); if (place === 1) g.stat('wins', 1); if (place <= 3) g.stat('podiums', 1);
+    if (C.duel) { g.stat(place === 1 ? 'duelsWon' : 'duelsLost', 1); if (place === 1) sv.rep += 3; } else { g.stat('contests', 1); if (place === 1) g.stat('wins', 1); if (place <= 3) g.stat('podiums', 1); }
     g.snd.cheer(k); if (place <= 3) g.snd.fanfare(place === 1);
-    const kind = C.kind, o = { stop: C.stop, weekly: C.weekly, powder: C.powder };
+    const kind = C.kind, o: ConOpts = { stop: C.stop, weekly: C.weekly, powder: C.powder, duel: C.duel, trail: C.trail };
     this.cancel();
     g.persist();
-    this.onResult({ title: C.title, kind: C.powder ? 'Powder day' : DISC[kind].name, entries: E, place, mine, unit, best, note: [note, `+${xp} XP, +${cash} cash`].filter(Boolean).join(' '), again: () => this.contest(kind, o), quote: L ? { who: f!.name, text: pick(won ? L.lose : L.win) } : undefined });
+    this.onResult({ title: C.title, kind: C.duel ? 'Duel' : C.powder ? 'Powder day' : DISC[kind].name, entries: E, place, mine, unit, best, note: [note, `+${xp} XP, +${cash} cash`].filter(Boolean).join(' '), again: () => this.contest(kind, o), quote: L ? { who: f!.name, text: pick(won ? L.lose : L.win) } : undefined });
   }
 
   update(dt: number) {
