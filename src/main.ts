@@ -3,7 +3,8 @@ import { Game } from './game/game.ts';
 
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const ui = document.getElementById('ui') as HTMLElement;
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
+const ui = { touch: $('touch'), hud: $('hud'), menu: $('menu') };
 if (q.has('lab')) import('./dev/lab.ts').then((m) => m.lab(canvas, q));
 else {
   const g = new Game(canvas, ui);
@@ -13,5 +14,6 @@ else {
   await g.settle();
   g.scene = 'ride';
   g.start();
+  $('boot').remove();
   (window as any).ready = true;
 }

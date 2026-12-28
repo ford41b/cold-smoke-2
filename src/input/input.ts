@@ -29,8 +29,10 @@ export interface InputSettings {
   /** grab id per screen corner: TL, BL, TR, BR */
   corners: [number, number, number, number];
   twoFinger: 'camera' | 'photo' | 'none';
+  /** label the grab corners while airborne */
+  hints: boolean;
 }
-export const defaultInputSettings = (): InputSettings => ({ sens: 1, swap: false, tilt: false, tiltSens: 1, oneHand: false, invertFlip: false, keys: structuredClone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, corners: [1, 2, 3, 4], twoFinger: 'camera' });
+export const defaultInputSettings = (): InputSettings => ({ sens: 1, swap: false, tilt: false, tiltSens: 1, oneHand: false, invertFlip: false, keys: structuredClone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, corners: [1, 2, 3, 4], twoFinger: 'camera', hints: true });
 
 interface Touch { id: number; x0: number; y0: number; x: number; y: number; t0: number; side: 'L' | 'R'; role: 'stick' | 'act' | 'grab'; hx: number; hy: number; ht: number; flicked: number; moved: number; low: number; fresh: boolean }
 
@@ -86,6 +88,7 @@ export class Input {
     this.tiltLean = clamp(((raw - this.tiltZero) / 24) * this.s.tiltSens, -1, 1);
   }
 
+  get ring() { return this.radius(); }
   private radius() { return clamp(Math.min(innerWidth, innerHeight) * 0.19, 48, 92) / this.s.sens; }
 
   private down(e: PointerEvent) {

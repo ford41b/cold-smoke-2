@@ -21,9 +21,10 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
     const g0 = c.base(p.x - p.fx * len, p.z - p.fz * len);
     const g1 = c.base(p.x + p.fx * 22, p.z + p.fz * 22);
     const slope = (g0 - g1) / (22 + len);
+    // deck clears at a relaxed speed; the landing still catches a full-speed pop
     const range = jumpRange(design, h, len, slope);
-    const table = Math.max(3, range * 0.56);
-    const land = Math.max(9, range * 0.95);
+    const table = Math.max(2.5, range * 0.5);
+    const land = Math.max(11, range * 1.75);
     F.push(bounds({ id, kind, x: p.x, z: p.z, fx: p.fx, fz: p.fz, h, len, width, table, land, name, design }));
   };
   const rail = (id: string, tr: string, s: number, off: number, len: number, kind: RailKind, name: string, h0 = 0.45, h1 = 0.45, yaw = 0) => {
@@ -49,9 +50,9 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
   };
 
   // ---- The Foundry: left jump line, right rail garden, then the pipe
-  jump('fk1', 'foundry', 92, -13, 1.5, 7, 7, 10.5, 'Ember');
-  jump('fk2', 'foundry', 168, -13, 2.1, 8.5, 8, 12.5, 'Bellows');
-  jump('fk3', 'foundry', 258, -13, 2.7, 10, 9, 14.5, 'Big Kicker');
+  jump('fk1', 'foundry', 78, -13, 1.25, 7.5, 7, 14.5, 'Ember');
+  jump('fk2', 'foundry', 168, -13, 1.75, 9, 8, 15.5, 'Bellows');
+  jump('fk3', 'foundry', 272, -13, 2.5, 11, 9, 16.5, 'Big Kicker');
   rail('fr1', 'foundry', 70, 12, 8, 'box', 'Butter Box', 0.35, 0.35);
   rail('fr2', 'foundry', 108, 17, 10, 'rail', 'Flat Bar', 0.45, 0.45);
   rail('fr3', 'foundry', 118, 8, 12, 'rainbow', 'Rainbow', 0.35, 0.35);
@@ -63,13 +64,13 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
     const p = c.trail('foundry').at(362, 13);
     F.push(bounds({ id: 'pipe', kind: 'pipe', x: p.x, z: p.z, fx: p.fx, fz: p.fz, h: 5.2, len: 150, width: 18.5, table: 0, land: 0, name: 'The Crucible' }));
   }
-  jump('fk4', 'foundry', 400, -17, 3.0, 11, 9, 15.5, 'Sledgehammer');
-  jump('fk5', 'foundry', 520, -15, 2.4, 9, 9, 14, 'Tongs Kicker');
+  jump('fk4', 'foundry', 402, -17, 2.8, 12, 9, 17, 'Sledgehammer');
+  jump('fk5', 'foundry', 530, -15, 2.1, 10, 9, 16, 'Tongs Kicker');
   rail('fr8', 'foundry', 545, 10, 12, 'rail', 'Exit Rail', 0.5, 0.45);
 
   // ---- Cub Meadow: first jumps
-  jump('ck1', 'cub_meadow', 70, 10, 0.55, 4, 5, 6.5, 'Popcorn One');
-  jump('ck2', 'cub_meadow', 112, 10, 0.75, 4.6, 5, 7.5, 'Popcorn Two');
+  jump('ck1', 'cub_meadow', 78, 10, 0.5, 4.4, 5, 8, 'Popcorn One');
+  jump('ck2', 'cub_meadow', 130, 10, 0.65, 4.8, 5, 9, 'Popcorn Two');
   rail('cr1', 'cub_meadow', 95, -12, 6, 'box', 'Baby Box', 0.25, 0.25);
 
   // ---- Rattler boardercross
@@ -78,9 +79,9 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
     const p = bx.at(s, 0);
     F.push(bounds({ id: `bxr${s}`, kind: 'roller', x: p.x, z: p.z, fx: p.fx, fz: p.fz, h, len: L, width: 15, table: 0, land: 0 }));
   }
-  jump('bxj1', 'rattler', 205, 0, 1.6, 8, 14, 13, 'Fang');
-  jump('bxj2', 'rattler', 505, 0, 1.8, 8.5, 14, 14, 'Coil');
-  jump('bxj3', 'rattler', 1130, 0, 2.2, 9.5, 14, 15, 'Strike');
+  jump('bxj1', 'rattler', 205, 0, 1.4, 8.5, 14, 15, 'Fang');
+  jump('bxj2', 'rattler', 505, 0, 1.6, 9, 14, 15.5, 'Coil');
+  jump('bxj3', 'rattler', 1130, 0, 1.9, 10, 14, 16.5, 'Strike');
 
   // ---- side hits, rollers and logs scattered on the runs so every lap has something to pop off
   for (const t of TRAILS) {

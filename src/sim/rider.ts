@@ -380,6 +380,8 @@ export class RiderSim {
 
     // --- integrate
     let at = gLon + aLon;
+    // full assist checks speed before a kicker so the landing is where you land
+    if (this.assist === 'full' && v > 6) at -= this.checkSpeed(v) * smooth(0, 3, vf);
     if (Math.abs(vf) < 0.12 && Math.abs(gLon) < muG * G * 1.4) { at = 0; vf = 0; }
     // skating on the flats
     this.skate = 0;
@@ -466,6 +468,22 @@ export class RiderSim {
       this.leave(inp);
     }
     this.tryRail();
+  }
+
+  private checkT = 0;
+  private checkA = 0;
+  private checkSpeed(v: number): number {
+    if (--this.checkT > 0) return this.checkA;
+    this.checkT = 6;
+    this.checkA = 0;
+    const p = this.pos, f = this.fwd();
+    for (const o of [12, 30]) for (const k of this.world.featuresAt(p.x + f.x * o, p.z + f.z * o)) {
+      if (k.kind !== 'kicker' || !k.design) continue;
+      const dx = p.x - k.x, dz = p.z - k.z, u = dx * k.fx + dz * k.fz, q = Math.abs(-dx * k.fz + dz * k.fx);
+      const lim = k.design * 1.02;
+      if (u > -46 && u < -1 && q < k.width && f.x * k.fx + f.z * k.fz > 0.7 && v > lim) this.checkA = Math.min(7.5, (v * v - lim * lim) / (2 * Math.max(2, -u - k.len * 0.4)));
+    }
+    return this.checkA;
   }
 
   private leave(inp: RiderInput) {

@@ -100,19 +100,23 @@ export function featureHeight(f: Feature, x: number, z: number): number {
         const t = (u + f.len) / f.len;
         return f.h * Math.pow(t, 1.8) * m;
       }
-      const deck = f.h * 0.7;
+      // a flat deck, a round knuckle, then a landing dug steeper than the hill
+      const deck = f.h * 0.82, dig = Math.min(2.4, f.land * 0.062), hold = 0.86;
       const m = 1 - smooth(hw + 1.5, hw + 5, av);
       if (m <= 0) return 0;
       if (u < 0.8) {
         const t = u / 0.8;
         const ml = 1 - smooth(hw, hw + 1.6, av);
-        return (f.h * ml + (deck * m - f.h * ml) * t * t * (3 - 2 * t));
+        return f.h * ml + (deck * m - f.h * ml) * t * t * (3 - 2 * t);
       }
       if (u < f.table) return deck * m;
       const t = (u - f.table) / f.land;
-      // round knuckle, long straight landing, soft run-out
-      const s = t < 0.12 ? (t * t) / 0.24 : t > 0.8 ? 0.94 - ((1 - t) * (1 - t)) / 0.4 + 0.0 : t - 0.06;
-      return deck * m * clamp01(1 - s / 0.94);
+      if (t < hold) {
+        const q = t / hold;
+        const s = q < 0.14 ? (q * q) / 0.28 : q - 0.07;
+        return (deck - ((deck + dig) * s) / 0.93) * m;
+      }
+      return -dig * (1 - smooth(hold, 1, t)) * m;
     }
     case 'pipe': {
       if (u < -2 || u > f.len + 2) return 0;

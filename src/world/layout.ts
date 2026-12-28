@@ -199,6 +199,7 @@ export const LIFTS: LiftDef[] = [
 
 /** Areas levelled off by the bake. [x, z, radius, height|null(auto)] */
 export const PADS: { x: number; z: number; r: number; h?: number; soft: number }[] = [
+  { x: 3262, z: 4846, r: 46, h: 1537, soft: 95 }, // top of Cub Meadow: a real bunny hill, one in seven
   { x: 2790, z: 3440, r: 75, h: 1892, soft: 90 }, // Midway lodge
   { x: 2010, z: 3640, r: 34, soft: 60 }, // Hearth summit
   { x: 3440, z: 2662, r: 26, soft: 50 }, // Anvil summit

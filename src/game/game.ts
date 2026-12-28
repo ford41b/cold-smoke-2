@@ -20,6 +20,8 @@ import { CLOCK, makeDay, weatherAt, type DayInfo } from './day.ts';
 import { loadSave, writeSave, type Save } from './save.ts';
 import { clamp, clamp01, damp, lerp, smooth } from '../core/math.ts';
 import type { LandInfo } from '../sim/rider.ts';
+import { GLADES } from '../world/layout.ts';
+import { Hud } from '../ui/hud.ts';
 
 export type Scene = 'boot' | 'hub' | 'ride' | 'lift' | 'cut' | 'photo';
 
@@ -31,7 +33,8 @@ export interface System {
 
 export class Game {
   canvas: HTMLCanvasElement;
-  root: HTMLElement;
+  ui: { touch: HTMLElement; hud: HTMLElement; menu: HTMLElement };
+  hud!: Hud;
   eng!: Engine;
   world!: World;
   worker!: Worker;
@@ -76,9 +79,9 @@ export class Game {
   private last = 0;
   avgMs = 16;
 
-  constructor(canvas: HTMLCanvasElement, root: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, ui: Game['ui']) {
     this.canvas = canvas;
-    this.root = root;
+    this.ui = ui;
     const l = loadSave();
     this.save = l.save;
     this.fresh = l.fresh;
@@ -102,9 +105,10 @@ export class Game {
     this.shadow = new RiderShadow(this.hero.mesh, q.name === 'low' ? 192 : 320);
     this.cam = new GameCamera(this.eng.camera, world);
     this.judge = new Judge(this.hero.sim);
-    this.input = new Input(this.root);
+    this.input = new Input(this.ui.touch);
     this.input.on = (a) => this.action(a);
     this.wire();
+    this.hud = new Hud(this, this.ui.hud);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
@@ -226,6 +230,10 @@ export class Game {
   }
 
   get hour() { return this.save.hour; }
+  gladeAt(x: number, z: number): string | null {
+    const g = GLADES.find((q) => ((x - q[0]) / q[2]) ** 2 + ((z - q[1]) / q[3]) ** 2 < 1);
+    return g ? g[5] : null;
+  }
 
   /** Clock, sky and snow. */
   private climate(dt: number) {
@@ -259,6 +267,7 @@ export class Game {
       this.hap.tick();
     }
     if (a === 'music') this.music.skip();
+    if (a === 'use') this.hud.pressUse();
   }
   slow(sec: number, scale = 0.35) { this.slowT = sec; this.timeScale = scale; }
 
@@ -337,6 +346,7 @@ export class Game {
     }
     if (this.camera) this.camera(real); else this.cam.update(h, dt);
     for (const f of this.hooks.frame) f(real);
+    this.hud.update(real);
     this.flakes.camVel.value.copy(this.cam.v);
     h.mesh.hideHead.value = this.cam.mode === 'helmet' && !this.camera && !h.ragOn ? 1 : 0;
     this.eng.focus.copy(h.pos);
