@@ -23,6 +23,7 @@ export class Autopilot {
   private tick = 0;
   private world: World;
   private pre = 0;
+  private slow = false;
   constructor(world: World, trail: TrailLine) {
     this.world = world;
     this.trail = trail;
@@ -54,7 +55,9 @@ export class Autopilot {
     if (Math.abs(al) > 1.5) inp.lean = Math.sign(al);
     // speed control
     const over = v - this.vmax;
-    inp.weight = over > 1.5 ? -clamp(0.7 + over * 0.12, 0, 1) : v < 2.5 ? 1 : 0;
+    // brake and mean it, rather than dabbing at the limit
+    this.slow = over > 2 || (this.slow && over > -1.5);
+    inp.weight = this.slow ? -clamp(0.8 + over * 0.12, 0.8, 1) : v < 2.5 ? 1 : 0;
     inp.crouch = over < -5 ? 0.7 : 0.15 + 0.25 * smooth(0.2, 0.8, Math.abs(inp.lean));
     if (this.jump) {
       // load on the ramp, release at the lip

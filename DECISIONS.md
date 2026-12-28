@@ -21,6 +21,7 @@ Choices made while building, with the reason. Newest thinking wins where two ent
 - **Landings after jumps have long run-outs.** Short ones bounced riders straight into the next feature.
 - **Light assist** squares you up a little in the air and checks speed before a kicker. It lets go the moment you lean forward. Off scores most, Full scores least.
 
+- **Brakes are strong:** about 2 seconds to stop from 65 km/h, even on a steep run.
 - **Braking holds the edge you are sliding on.** A thumb that wanders across the middle no longer swaps edges under a sliding board, which had caused unfair falls. Asking firmly for the other side swings through straight first. Real edge catches still happen with assist off.
 - **A stopped board stays stopped,** even on ice, and a Push off button appears after a couple of seconds.
 

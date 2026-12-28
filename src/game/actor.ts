@@ -89,6 +89,8 @@ export class Actor {
 
   /** Fixed-step physics. `pre` runs before every step (autopilots). */
   step(dt: number, pre?: (inp: RiderInput, h: number) => void) {
+    // knocked over by something outside the physics step, a slide for one
+    if (this.sim.mode === 'bail' && !this.ragOn) { this.startRag(); return; }
     this.acc = Math.min(this.acc + dt, 0.1);
     while (this.acc >= DT) {
       this.acc -= DT;

@@ -96,6 +96,8 @@ const tests = {
     const cr = await ev(() => game.hero.sim.crouch);
     await touch.glide(1, 600, 150, 70); await wait(120);
     const air = await ev(() => game.hero.sim.mode); await touch.up(1); await wait(1500);
+    // back to open snow: the turn above ends up in the trees
+    await ev(() => { const g = game, a = g.world.trail('woodsmoke').at(500, 0); g.hero.place(a.x, a.z, Math.atan2(a.fx, -a.fz), 13); });
     await touch.tap(600, 200); await wait(60); await touch.down(2, 600, 200); const v0 = await ev(() => game.hero.sim.speed); await wait(2600); const v1 = await ev(() => game.hero.sim.speed); await touch.up(2);
     await G.close();
     if (Math.abs(lean) < 0.12) throw new Error('no edge ' + lean); if (cr < 0.4) throw new Error('no load ' + cr); if (air !== 'air') throw new Error('no pop: ' + air); if (v1 > v0 * 0.75) throw new Error(`no brake ${v0} ${v1}`);

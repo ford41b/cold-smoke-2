@@ -12,8 +12,9 @@ const tests = {
   async crash() {
     const G = await open({ query: 'manual=1&ride=1' });
     await G.ev(setup);
-    const a = await G.ev(() => { at('woodsmoke', 500, 9); T(6); const quiet = label(); const p = where(); game.hero.sim.bail('edge'); T(0.4); return { quiet, p, now: label() }; });
+    const a = await G.ev(() => { at('woodsmoke', 500, 9); T(6); const quiet = label(); const p = where(); game.hero.sim.bail('edge'); T(0.4); return { quiet, p, now: label(), rag: game.hero.ragOn }; });
     if (/Rewind/.test(a.quiet)) throw new Error('offered while riding fine');
+    if (!a.rag) throw new Error('knocked over but not tumbling');
     if (!/Rewind/.test(a.now)) throw new Error('not offered after a crash');
     if (out) { await G.ev(async () => { game.noDraw = false; await game.settle(9000); game.tick(1 / 600); game.noDraw = true; }); await G.p.screenshot({ path: out + '/rw-offer.png' }); }
     await G.tapOn('Rewind');
@@ -29,7 +30,7 @@ const tests = {
     const d = await G.ev(() => { T(5); const r = where(); game.hero.sim.bail('edge'); T(3.5); const up = where(); game.rewind.go(); T(3.5); return { r, up, e: where(), n: game.rewind.used }; });
     if (d.r.rag || d.r.v < 3 || d.n !== 2 || d.e.scene !== 'ride' || d.e.rag || d.e.y <= d.r.y) throw new Error('second time ' + JSON.stringify(d));
     // ignored, it goes away
-    const f = await G.ev(() => { T(4); game.hero.sim.bail('edge'); T(16); return label(); });
+    const f = await G.ev(() => { T(4); at('woodsmoke', 500, 6); T(1); game.hero.sim.bail('edge'); T(6.5); game.hero.sim.vel.x = 0; const rd = game.input.read.bind(game.input); game.input.read = (o, dt, air) => { const q = rd(o, dt, air); o.weight = -1; return q; }; T(9); game.input.read = rd; return label(); });
     if (/Rewind/.test(f)) throw new Error('offer never went away');
     await G.close();
     return `back ${back.toFixed(0)} m, resumes at ${c.v.toFixed(1)} m/s`;
