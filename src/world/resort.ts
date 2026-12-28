@@ -37,8 +37,17 @@ export const HELIPAD = { x: 3110, z: 5168 };
 /** An ice tunnel under the seracs at the head of the lake, and a rock arch below the Thimble. */
 export const CAVES = [
   { id: 'blue_room', name: 'The Blue Room', x: 4590, z: 3006, yaw: 2.42, len: 46, r: 6.2, ice: true },
-  { id: 'throat', name: 'The Throat', x: 5075, z: 4040, yaw: -1.33, len: 34, r: 6.5, ice: false },
+  { id: 'throat', name: 'The Throat', x: 5075, z: 4040, yaw: -1.96, len: 34, r: 6.5, ice: false },
 ];
+/** 0 in the open, 1 well inside a cave */
+export function inCave(x: number, z: number): number {
+  let k = 0;
+  for (const c of CAVES) {
+    const dx = x - c.x, dz = z - c.z, fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw), u = Math.abs(dx * fx + dz * fz), v = Math.abs(-dx * fz + dz * fx);
+    if (v < c.r + 1) k = Math.max(k, Math.min(1, Math.max(0, (c.len / 2 + 1 - u) / 5)));
+  }
+  return k;
+}
 
 export interface SignPost { x: number; z: number; yaw: number; arms: { trail?: string; text: string; rating: Rating | null; dir: number; closed?: boolean }[] }
 export interface RopeLine { id: string; pts: [number, number][]; storm?: string }

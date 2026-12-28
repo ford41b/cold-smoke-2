@@ -81,9 +81,9 @@ export class Input {
   recentre() { this.tiltZero = null; }
   private orient(e: DeviceOrientationEvent) {
     if (!this.s.tilt || e.beta === null || e.gamma === null) return;
-    const a = (screen.orientation?.angle ?? (window as any).orientation ?? 0) as number;
-    // roll of the phone as you hold it in landscape
-    const raw = a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : e.gamma;
+    const R = Math.PI / 180, a = ((screen.orientation?.angle ?? (window as any).orientation ?? 0) as number) * R, b = e.beta * R, c = e.gamma * R;
+    // which way is down, measured along the screen's right edge. Raw angles flip when the phone is held upright; gravity does not
+    const raw = Math.asin(clamp(Math.cos(b) * Math.sin(c) * Math.cos(a) + Math.sin(b) * Math.sin(a), -1, 1)) / R;
     if (this.tiltZero === null) this.tiltZero = clamp(raw, -12, 12);
     this.tiltLean = clamp(((raw - this.tiltZero) / 24) * this.s.tiltSens, -1, 1);
   }

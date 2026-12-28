@@ -444,7 +444,7 @@ export class ResortView {
       for (let k = 0; k < 26; k++) { const j = Math.floor(r() * L), i = 5 + Math.floor(r() * 8), p = pt(i, j, -0.2); s.reset().move(p[0], p[1], p[2]).tilt(Math.PI).paint(c.ice ? 0x9fd6ea : 0xbfd6de, { snow: 0, gloss: 1 }).tube(0.12 + r() * 0.12, 0.01, 0.7 + r() * 1.6, 5); }
       s.reset();
       this.add(s, c.x, c.z, 1200);
-      for (const sd of [-1, 1]) for (let j = 0; j <= 10; j++) { const u = (j / 10 - 0.5) * c.len, x = c.x + fx * u + rx * sd * (c.r + 1), z = c.z + fz * u + rz * sd * (c.r + 1); this.r.disc({ x, z, r: 1.5, y: this.w.heightAt(x, z) - 2, h: 9 }); }
+      for (const sd of [-1, 1]) for (let j = 0, m = Math.ceil(c.len / 2); j <= m; j++) { const u = (j / m - 0.5) * c.len, x = c.x + fx * u + rx * sd * (c.r + 1), z = c.z + fz * u + rz * sd * (c.r + 1); this.r.disc({ x, z, r: 1.5, y: this.w.heightAt(x, z) - 2, h: 9 }); }
     }
   }
 

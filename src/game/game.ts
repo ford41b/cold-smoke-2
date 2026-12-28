@@ -21,7 +21,7 @@ import { Avalanche } from './avalanche.ts';
 import { Tutorial } from './tutorial.ts';
 import { Photo } from './photo.ts';
 import { levelFor } from './content.ts';
-import { Resort } from '../world/resort.ts';
+import { Resort, inCave } from '../world/resort.ts';
 import { ResortView } from '../render/resort.ts';
 import { GameCamera, CAM_MODES } from './camera.ts';
 import { Judge } from './tricks.ts';
@@ -301,7 +301,6 @@ export class Game {
     U.fresh.value = s.fresh;
     U.thin.value = this.day.phase === 'early' ? 0.7 - this.day.n * 0.05 : this.day.phase === 'spring' ? 0.22 : 0;
     this.eng.setDay(h, this.wx, this.day.maxEl);
-    this.flakes.set(this.wx.snow);
     // eyes adjust to a shaded slope
     const lit = this.eng.sunAt(this.eng.camera.position.x, this.eng.camera.position.z);
     this.eye += (lit - this.eye) * 0.09;
@@ -438,6 +437,8 @@ export class Game {
     for (const f of this.hooks.frame) f(real);
     this.hud.update(real);
     this.view.update(dt, this.save.hour, this.eng.camera.position, this.day.phase === 'early');
+    this.cave = inCave(this.eng.camera.position.x, this.eng.camera.position.z);
+    this.flakes.set(this.wx.snow * (1 - this.cave));
     this.flakes.camVel.value.copy(this.cam.v);
     h.mesh.hideHead.value = (this.cam.mode === 'helmet' && !this.camera && !h.ragOn) || (this.scene === 'lift' && !!h.seat) ? 1 : 0;
     this.eng.focus.copy(h.pos);
@@ -509,10 +510,12 @@ export class Game {
     this.hooks.getUp.forEach((f) => f());
   }
 
+  /** how far inside a cave the camera is */
+  cave = 0;
   env = { hum: 0, pan: 0, slide: 0, crowd: 0, guns: 0 };
   private audio(real: number, dt: number) {
     const m = this.hero.sim, ride = this.scene === 'ride';
-    this.snd.update(real, ride || this.scene === 'cut' ? m : null, { wind: this.wx.wind, snow: this.wx.snow, hum: this.env.hum, pan: this.env.pan, slide: this.env.slide, crowd: this.env.crowd, guns: this.env.guns, helmet: this.cam.mode === 'helmet', paused: this.paused, seated: this.seated });
+    this.snd.update(real, ride || this.scene === 'cut' ? m : null, { wind: this.wx.wind * (1 - 0.85 * this.cave), snow: this.wx.snow * (1 - 0.7 * this.cave), hum: this.env.hum, pan: this.env.pan, slide: this.env.slide, crowd: this.env.crowd, guns: this.env.guns, helmet: this.cam.mode === 'helmet', paused: this.paused, seated: this.seated });
     // the band drops out while you hang, and comes back on the landing
     const big = ride && m.mode === 'air' && m.airTime > 0.28 && m.airTime + m.landT > 0.95;
     this.duckT += ((big ? 0.8 : this.hero.ragOn ? 0.95 : this.paused ? 0.6 : 0) - this.duckT) * damp(big ? 9 : 6, real);
