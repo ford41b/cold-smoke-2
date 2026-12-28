@@ -349,7 +349,7 @@ export class Game {
     const loop = (t: number) => {
       requestAnimationFrame(loop);
       if (this.manual) { this.last = t; return; }
-      const cap = this.save.settings.fps === 30 ? 31 : 0;
+      const cap = this.goal > 20 ? 31 : 0;
       if (cap && t - this.last < cap) return;
       const dt = Math.min(0.1, (t - this.last) / 1000);
       this.last = t;
@@ -365,24 +365,40 @@ export class Game {
   private adapt(dt: number) {
     this.frames.push(dt * 1000);
     if (this.frames.length > 90) this.frames.shift();
-    this.adaptT += dt;
+    this.adaptT += dt; this.frameT += dt;
     if (this.adaptT < 1.2 || this.frames.length < 40) return;
     this.adaptT = 0;
     const f = [...this.frames].sort((a, b) => a - b);
     this.avgMs = f[Math.floor(f.length * 0.6)];
     if (this.save.settings.quality !== 'auto') return;
-    const target = this.save.settings.fps === 30 ? 33.4 : 16.7, e = this.eng;
+    const target = this.goal, e = this.eng;
     if (this.avgMs > target * 1.22) { this.lowerQuality(); }
-    else if (this.avgMs < target * 1.06 && e.dynScale < 1 && ++this.good > 4) { this.good = 0; e.dynScale = Math.min(1, e.dynScale + 0.05); e.resize(); }
+    else if (this.avgMs < target * 1.06 && e.dynScale < 1 && ++this.good > this.patience) { this.good = 0; this.raised = this.frameT; e.dynScale = Math.min(1, e.dynScale + 0.05); e.resize(); }
     if (this.avgMs > target * 1.1) this.good = 0;
   }
   private good = 0;
+  private patience = 4;
+  private frameT = 0;
+  private raised = -99;
+  /** this phone has shown it cannot hold 60, so aim for an even 30 */
+  steady = (() => { try { return localStorage.getItem('coldsmoke.steady') === '1'; } catch { return false; } })();
+  /** frame time to aim for, ms */
+  get goal() { return this.save.settings.fps === 30 || (this.steady && this.save.settings.quality === 'auto') ? 33.4 : 16.7; }
   /** steps already taken down from the starting tier */
   shed = 0;
   private lowerQuality() {
     const e = this.eng;
     this.good = 0;
-    if (e.dynScale > 0.72) { e.dynScale -= 0.1; e.resize(); return; }
+    // a step up that did not hold: wait longer before the next try, so it stops hunting
+    if (this.frameT - this.raised < 9) this.patience = Math.min(400, this.patience * 3);
+    if (e.dynScale > 0.72) { e.dynScale -= this.frameT - this.raised < 9 ? 0.05 : 0.1; e.resize(); return; }
+    // three steps down and still nowhere near 60: a steady 30 with the scenery left in beats a rough 40
+    if (this.shed >= 3 && this.goal < 20 && this.avgMs > 20.5) {
+      this.steady = true;
+      try { localStorage.setItem('coldsmoke.steady', '1'); localStorage.setItem('coldsmoke.tier', e.q.name); } catch { /* private mode */ }
+      e.dynScale = 0.9; e.resize(); this.frames.length = 0;
+      return;
+    }
     if (this.shed >= 5) return;
     this.shed++;
     // start lower next time instead of stuttering down again

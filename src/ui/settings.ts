@@ -58,7 +58,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
     ],
     () => [
       pick('Quality', g.save.settings.quality === 'auto' ? 'Auto watches frame time and adjusts resolution, shadows, snow and distance.' : 'Takes full effect the next time you open the game.', [['Auto', 'auto'], ['Low', 'low'], ['Medium', 'medium'], ['High', 'high'], ['Ultra', 'ultra']], () => S.quality, (v) => { S.quality = v; }),
-      pick('Frame rate', '30 runs cooler and saves battery.', [['60', 60], ['30', 30]], () => S.fps, (v) => { S.fps = v; }),
+      pick('Frame rate', g.steady && S.quality === 'auto' && S.fps === 60 ? 'This phone settled on an even 30. Tap 60 to let it try again.' : '30 runs cooler and saves battery.', [['60', 60], ['30', 30]], () => (g.goal > 20 ? 30 : 60), (v) => { S.fps = v; g.steady = false; g.shed = 0; try { localStorage.removeItem('coldsmoke.steady'); } catch { /* private mode */ } }),
       row('Right now', '', h('b', { class: 'num val' }, `${Math.round(1000 / Math.max(1, g.avgMs))} fps, ${g.eng.isWebGPU ? 'WebGPU' : 'WebGL 2'}, ${g.canvas.width} x ${g.canvas.height}`)),
     ],
     () => {

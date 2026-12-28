@@ -84,7 +84,7 @@ export class Engine {
     this.tex = terrainTextures(this.world, rockTexture());
     this.tracks = new Tracks(this.q.tracks);
     this.worker.onmessage = (e) => this.message(e.data);
-    this.terrain = new Terrain(this.world, this.tex, this.tracks, { level: this.q.detail }, (m) => this.worker.postMessage(m));
+    this.terrain = new Terrain(this.world, this.tex, this.tracks, { level: this.q.detail }, { low: 96, medium: 112, high: 176, ultra: 256 }[this.q.name], (m) => this.worker.postMessage(m));
     this.terrain.setSplit(this.q.split);
     this.scene.add(this.terrain.group);
     this.patch = new SnowPatch(this.world, this.terrain, this.tracks, { level: this.q.detail });
@@ -192,7 +192,7 @@ export class Engine {
     const c = this.camera.position;
     U.focus.value.copy(this.focus);
     this.sky.position.copy(c);
-    this.terrain.update(c.x, c.y, c.z);
+    this.terrain.update(c.x, c.y, c.z, this.camera);
     this.patch.update(this.focus.x, this.focus.z, this.patchOn && c.distanceToSquared(this.focus) < 90 * 90 && this.focus.x > 10 && this.focus.x < WORLD.size - 10);
     this.tracks.render(this.renderer, this.focus.x, this.focus.z, this.time);
     this.forest.update(c.x, c.z);

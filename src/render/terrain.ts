@@ -2,7 +2,7 @@
 import { T, THREE, type Node } from './tsl.ts';
 import { U, TEX, finish, lit, mat, riderShadow, terrainSun, treeShadow, worldUV } from './shade.ts';
 import { WORLD, LAKE } from '../world/layout.ts';
-import { LEAF, LEVELS, SEG, tileIndex, tileSize, type TileData } from '../world/chunk.ts';
+import { LEVELS, SEG, tileIndex, tileSize, type TileData } from '../world/chunk.ts';
 import type { World } from '../world/world.ts';
 import type { Tracks } from './tracks.ts';
 
@@ -177,20 +177,41 @@ interface Tile {
   lv: number;
   i: number;
   j: number;
-  mesh: InstanceType<typeof THREE.Mesh> | null;
+  /** place in the height atlas, or -1 while the worker is still on it */
+  slot: number;
   asked: boolean;
   used: number;
+  r: number;
+  y: number;
+  d: number;
 }
 
+const VN = SEG + 3, CELLS = 2, SIDE = VN * CELLS;
+
+/**
+ * Every tile is the same grid, so all of them go out in one instanced draw.
+ * Heights, morph targets and normals live in a float texture array, four tiles
+ * to a layer; a new tile uploads one layer and nothing else moves.
+ */
 export class Terrain {
   group = new THREE.Group();
+  mesh: InstanceType<typeof THREE.Mesh>;
   private tiles = new Map<string, Tile>();
-  private index = new THREE.BufferAttribute(tileIndex(), 1);
+  private slots: (Tile | null)[];
+  private free: number[] = [];
+  private data: Float32Array;
+  private atlas: InstanceType<typeof THREE.DataArrayTexture>;
+  private geo: InstanceType<typeof THREE.InstancedBufferGeometry>;
+  private iT: InstanceType<typeof THREE.InstancedBufferAttribute>;
+  private iS: InstanceType<typeof THREE.InstancedBufferAttribute>;
   private mtl: InstanceType<typeof THREE.NodeMaterial>;
   private post: (m: unknown) => void;
   private frame = 0;
   private inflight = 0;
   private w: World;
+  private fr = new THREE.Frustum();
+  private pv = new THREE.Matrix4();
+  private sp = new THREE.Sphere();
   tex: TerrainTextures;
   splitK = uniform(1.55);
   /** patch rectangle that replaces the terrain near the rider: x, z, half size, drop */
@@ -198,27 +219,51 @@ export class Terrain {
   ready = false;
   tris = 0;
 
-  constructor(w: World, tex: TerrainTextures, tracks: Tracks, detail: SnowDetail, post: (m: unknown) => void) {
+  constructor(w: World, tex: TerrainTextures, tracks: Tracks, detail: SnowDetail, layers: number, post: (m: unknown) => void) {
     this.w = w;
     this.tex = tex;
     this.post = post;
-    const pos = attribute('position', 'vec3');
-    const nrm = attribute('normal', 'vec4');
-    const mor = attribute('mor', 'float');
-    const lvl = nrm.w.mul(127).round();
-    const size = float(LEAF).mul(pow(2, lvl));
-    const wp0 = modelWorldMatrix.mul(vec4(pos, 1)).xyz;
-    const d = length(wp0.xz.sub(cameraPosition.xz));
+    const count = layers * CELLS * CELLS;
+    this.slots = new Array(count).fill(null);
+    for (let k = count - 1; k >= 0; k--) this.free.push(k);
+    this.data = new Float32Array(SIDE * SIDE * 4 * layers);
+    const A = (this.atlas = new THREE.DataArrayTexture(this.data as Float32Array<ArrayBuffer>, SIDE, SIDE, layers));
+    A.format = THREE.RGBAFormat; A.type = THREE.FloatType;
+    A.minFilter = A.magFilter = THREE.NearestFilter;
+    A.generateMipmaps = false;
+    A.needsUpdate = true;
+    const g = (this.geo = new THREE.InstancedBufferGeometry()), P = new Float32Array(VN * VN * 3);
+    for (let j = 0; j < VN; j++) for (let i = 0; i < VN; i++) { P[(j * VN + i) * 3] = i; P[(j * VN + i) * 3 + 2] = j; }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setIndex(new THREE.BufferAttribute(tileIndex(), 1));
+    this.iT = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    this.iS = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    this.iT.setUsage(THREE.DynamicDrawUsage); this.iS.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('iT', this.iT);
+    g.setAttribute('iS', this.iS);
+    g.instanceCount = 0;
+
+    const pos = attribute('position', 'vec3'), it = attribute('iT', 'vec4'), is = attribute('iS', 'vec3');
+    const h = T.textureLoad(A, T.ivec2(pos.xz.add(is.xy).add(0.5))).depth(T.int(is.z.add(0.5))).toVar();
+    const size = it.z;
+    const wxz = clamp(pos.xz.sub(1), 0, SEG).mul(it.w).add(it.xy).toVar();
+    const d = length(wxz.sub(cameraPosition.xz));
     const k = smoothstep(size.mul(this.splitK).mul(1.45), size.mul(this.splitK).mul(1.92), d);
     // duck under the detail patch
     const pr = this.patchRect;
-    const q = max(abs(wp0.x.sub(pr.x)), abs(wp0.z.sub(pr.y)));
+    const q = max(abs(wxz.x.sub(pr.x)), abs(wxz.y.sub(pr.y)));
     const duck = smoothstep(pr.z.sub(0.55), pr.z.sub(1.1), q).mul(pr.w);
-    const y = pos.y.add(mor.mul(k)).sub(duck);
-    const N = varying(nrm.xyz);
+    const y = h.x.add(h.y.mul(k)).sub(duck);
+    const N = varying(vec3(h.z, max(float(1).sub(h.z.mul(h.z)).sub(h.w.mul(h.w)), 0.0004).sqrt(), h.w));
     this.mtl = mat(null, {});
-    (this.mtl as any).positionNode = vec3(pos.x, y, pos.z);
+    (this.mtl as any).positionNode = vec3(wxz.x, y, wxz.y);
     (this.mtl as any).fragmentNode = finish(snowColor(positionWorld, N, tex, tracks, detail));
+    this.mesh = new THREE.Mesh(g, this.mtl);
+    this.mesh.name = 'terrain';
+    this.mesh.frustumCulled = false;
+    // the dearest pixels on screen: let everything standing in front go first
+    this.mesh.renderOrder = 1;
+    this.group.add(this.mesh);
   }
 
   setSplit(k: number) {
@@ -229,27 +274,33 @@ export class Terrain {
     this.inflight--;
     const t = this.tiles.get(key);
     if (!t) return;
-    const g = new THREE.BufferGeometry();
-    for (let i = 3; i < d.nrm.length; i += 4) d.nrm[i] = t.lv;
-    g.setIndex(this.index);
-    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(d.nrm, 4, true));
-    g.setAttribute('mor', new THREE.BufferAttribute(d.mor, 1));
-    const s = tileSize(t.lv);
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(s / 2, (d.minY + d.maxY) / 2, s / 2), Math.hypot(s * 0.7072, (d.maxY - d.minY) / 2 + 2));
-    const m = new THREE.Mesh(g, this.mtl);
-    m.position.set(t.i * s, 0, t.j * s);
-    m.matrixAutoUpdate = false;
-    m.updateMatrix();
-    m.visible = false;
-    this.group.add(m);
-    t.mesh = m;
+    const s = this.take();
+    if (s < 0) { t.asked = false; return; }
+    this.slots[s] = t;
+    const layer = s >> 2, ox = (s & 1) * VN, oy = ((s >> 1) & 1) * VN, D = this.data, base = layer * SIDE * SIDE * 4;
+    for (let b = 0; b < VN; b++) for (let a = 0; a < VN; a++) {
+      const k = b * VN + a, o = base + ((oy + b) * SIDE + ox + a) * 4;
+      D[o] = d.pos[k * 3 + 1]; D[o + 1] = d.mor[k]; D[o + 2] = d.nrm[k * 4] / 127; D[o + 3] = d.nrm[k * 4 + 2] / 127;
+    }
+    this.atlas.addLayerUpdate(layer);
+    this.atlas.needsUpdate = true;
+    const z = tileSize(t.lv);
+    t.slot = s; t.y = (d.minY + d.maxY) / 2; t.r = Math.hypot(z * 0.7072, (d.maxY - d.minY) / 2 + 2);
+  }
+  /** a free place in the atlas, giving up whatever has gone longest without being looked at */
+  private take(): number {
+    const f = this.free.pop();
+    if (f !== undefined) return f;
+    let at = -1, old = this.frame - 20;
+    for (let k = 0; k < this.slots.length; k++) { const t = this.slots[k]!; if (t.used < old && t.lv < LEVELS - 2) { old = t.used; at = k; } }
+    if (at >= 0) { const t = this.slots[at]!; this.tiles.delete(`${t.lv}_${t.i}_${t.j}`); this.slots[at] = null; }
+    return at;
   }
 
   private get(lv: number, i: number, j: number): Tile {
     const key = `${lv}_${i}_${j}`;
     let t = this.tiles.get(key);
-    if (!t) this.tiles.set(key, (t = { lv, i, j, mesh: null, asked: false, used: 0 }));
+    if (!t) this.tiles.set(key, (t = { lv, i, j, slot: -1, asked: false, used: 0, r: 0, y: 0, d: 0 }));
     t.used = this.frame;
     return t;
   }
@@ -261,7 +312,8 @@ export class Terrain {
     const gy = lv > 4 ? 0 : Math.max(0, cy - this.w.baseH((i + 0.5) * s, (j + 0.5) * s) - s * 0.5) * 0.7;
     const d = Math.hypot(dx, dz, gy);
     const t = this.get(lv, i, j);
-    if (!t.mesh && !t.asked) this.want.push({ t, pri: d / s - lv * 0.5 });
+    t.d = d;
+    if (t.slot < 0 && !t.asked) this.want.push({ t, pri: d / s - lv * 0.5 });
     if (lv > 0 && d < s * this.splitK.value) {
       const at = show.length;
       let ok = true;
@@ -269,11 +321,11 @@ export class Terrain {
       if (ok) return true;
       show.length = at;
     }
-    if (t.mesh) { show.push(t); return true; }
+    if (t.slot >= 0) { show.push(t); return true; }
     return false;
   }
 
-  update(cx: number, cy: number, cz: number) {
+  update(cx: number, cy: number, cz: number, cam?: InstanceType<typeof THREE.Camera>) {
     this.frame++;
     this.want.length = 0;
     const show: Tile[] = [];
@@ -281,9 +333,28 @@ export class Terrain {
     let ok = true;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) ok = this.visit(LEVELS - 1, i, j, cx, cy, cz, show) && ok;
     this.ready = ok;
-    for (const t of this.tiles.values()) if (t.mesh) t.mesh.visible = false;
-    for (const t of show) t.mesh!.visible = true;
-    this.tris = show.length * SEG * SEG * 2;
+    if (cam) {
+      cam.updateMatrixWorld();
+      this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
+      // near tiles first, so the ones behind a ridge cost nothing to shade
+      show.sort((a, b) => a.d - b.d);
+      const A = this.iT.array as Float32Array, B = this.iS.array as Float32Array, sp = this.sp;
+      let k = 0;
+      for (const t of show) {
+        const z = tileSize(t.lv), x0 = t.i * z, z0 = t.j * z;
+        sp.center.set(x0 + z / 2, t.y, z0 + z / 2); sp.radius = t.r;
+        if (!this.fr.intersectsSphere(sp)) continue;
+        A[k * 4] = x0; A[k * 4 + 1] = z0; A[k * 4 + 2] = z; A[k * 4 + 3] = z / SEG;
+        B[k * 3] = (t.slot & 1) * VN; B[k * 3 + 1] = ((t.slot >> 1) & 1) * VN; B[k * 3 + 2] = t.slot >> 2;
+        k++;
+      }
+      this.geo.instanceCount = k;
+      this.mesh.visible = k > 0;
+      this.iT.clearUpdateRanges(); this.iS.clearUpdateRanges();
+      this.iT.addUpdateRange(0, k * 4); this.iS.addUpdateRange(0, k * 3);
+      this.iT.needsUpdate = this.iS.needsUpdate = true;
+      this.tris = k * SEG * SEG * 2;
+    }
     this.want.sort((a, b) => a.pri - b.pri);
     for (const { t } of this.want) {
       if (this.inflight > 5) break;
@@ -291,14 +362,6 @@ export class Terrain {
       this.inflight++;
       this.post({ t: 'tile', key: `${t.lv}_${t.i}_${t.j}`, lv: t.lv, i: t.i, j: t.j });
     }
-    // drop tiles that have not been useful for a while
-    if (this.frame % 60 === 0 && this.tiles.size > 260)
-      for (const [k, t] of this.tiles)
-        if (this.frame - t.used > 240 && t.mesh && t.lv < LEVELS - 2) {
-          this.group.remove(t.mesh);
-          t.mesh.geometry.dispose();
-          this.tiles.delete(k);
-        }
   }
   get pending() {
     return this.inflight + this.want.length;
