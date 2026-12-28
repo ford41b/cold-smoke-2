@@ -28,6 +28,7 @@ Choices made while building, with the reason. Newest thinking wins where two ent
 - **Steering is direct.** Thumb distance maps straight to edge angle, and the turn is capped at the grip the snow has left, so pushing harder never turns you less. With assist off you can still overcook it.
 - **A held turn settles into a traverse** (light and full assist) instead of circling back up the hill. A hard carve costs speed, so turning is how you slow down.
 - **Knees soak up small bumps.** If the snow drops away less than half a metre the board follows it down. Built jumps always launch you.
+- **The camera is locked behind you.** It follows your line of travel closely in turns, jumps and crashes, always centred, and never dodges: branches between it and you thin out so you can always see yourself. Filmer and helmet views are only in Settings (or C on a keyboard); the two-finger tap that switched views is off by default because two busy thumbs set it off by accident.
 - **Rewind is only offered after a crash or a fall of 6 m or more** off something that is not a built jump. It goes back at least 2 seconds and 12 m (30 m for a cliff) and resumes at 30 km/h or less. Points and time from the undone part go too; the crash still counts against "no bails" goals. Not available in contests, races, the lesson, or an avalanche.
 
 ## Look

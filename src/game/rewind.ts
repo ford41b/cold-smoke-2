@@ -24,7 +24,7 @@ export class Rewind implements System {
   private high = 0;
   private offerT = 0;
   private target: Mark | null = null;
-  private spool: { clip: Pick<Clip, 'pos' | 'data' | 'n'>; k: number; dur: number; eye: Vector3; aim: Vector3; cam: Game['camera']; mine: Game['camera'] } | null = null;
+  private spool: { clip: Pick<Clip, 'pos' | 'data' | 'n'>; k: number; dur: number; eye: Vector3; aim: Vector3; dir: Vector3; cam: Game['camera']; mine: Game['camera'] } | null = null;
   /** where the tape is headed */
   private to: Mark | null = null;
   used = 0;
@@ -109,7 +109,7 @@ export class Rewind implements System {
     g.hap.tick();
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || g.save.settings.shake < 0.05;
     if (calm || clip.n < 8) { g.scene = 'cut'; g.fade(() => this.land()); return; }
-    this.spool = { clip, k: 0, dur: clamp(back / 4.5, 0.9, 2.2), eye: g.eng.camera.position.clone().sub(g.hero.com), aim: new Vector3(), cam: g.camera, mine: (real) => this.look(real) };
+    this.spool = { clip, k: 0, dur: clamp(back / 4.5, 0.9, 2.2), eye: g.eng.camera.position.clone().sub(g.hero.com), aim: new Vector3(), dir: new Vector3().subVectors(g.hero.com, g.eng.camera.position).setY(0).normalize(), cam: g.camera, mine: (real) => this.look(real) };
     g.scene = 'cut';
     g.hud.rewinding(true);
     g.hero.puppet = () => this.pose();
@@ -130,12 +130,14 @@ export class Rewind implements System {
     const s = this.spool, g = this.g, h = g.hero, C = g.eng.camera;
     if (!s) return;
     // carried along with the rider, or several times normal speed leaves the camera behind
-    s.eye.lerp(tmp.set(-h.fwd.x * 5, 1, -h.fwd.z * 5), damp(5, real));
+    const V = h.sim.vel, l = Math.hypot(V.x, V.z);
+    if (l > 1.5) s.dir.set(V.x / l, 0, V.z / l); // behind the line of travel, not the board
+    s.eye.lerp(tmp.set(-s.dir.x * 5, 1, -s.dir.z * 5), damp(7, real));
     const e = tmp.copy(h.com).add(s.eye);
     e.y = Math.max(e.y, g.world.heightAt(e.x, e.z) + 0.8);
     C.up.set(0, 1, 0);
     C.position.copy(e);
-    C.lookAt(s.aim.set(h.com.x + h.fwd.x * 1.6, h.com.y + 0.1, h.com.z + h.fwd.z * 1.6));
+    C.lookAt(s.aim.set(h.com.x + s.dir.x * 1.6, h.com.y + 0.1, h.com.z + s.dir.z * 1.6));
   }
   /** someone opened a menu and left the hill */
   private cancel() {

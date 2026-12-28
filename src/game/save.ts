@@ -71,7 +71,7 @@ export const newSave = (): Save => ({
   v: 1, seed: Math.floor(Math.random() * 1e6), name: 'Local', day: 1, hour: 8.5, xp: 0, cash: 120, rep: 0, skills: {}, craft: { freestyle: 0, freeride: 0, racing: 0 }, spent: { freestyle: 0, freeride: 0, racing: 0 },
   gear: { board: 'rental', boots: 'rental', bindings: 'rental', wax: 'universal' }, owned: ['rental', 'universal', 'fit_house'], outfit: { ...DEFAULT_OUTFIT }, outfitId: 'fit_house', art: { ...DEFAULT_ART }, arts: {},
   lifts: ['carpet', 'hearth_quad', 'tbar'], trails: {}, explored: '', found: [], spotted: [], lines: {}, pins: [], at: '', daily: { day: 0, prog: [0, 0, 0], done: [false, false, false] }, events: {}, sponsors: {}, rivals: {},
-  tour: { stop: 0, points: {}, done: false }, flags: [], best: {}, stats: {}, tutorial: false, seasonsDone: 0,
+  tour: { stop: 0, points: {}, done: false }, flags: ['camBehind'], best: {}, stats: {}, tutorial: false, seasonsDone: 0,
   settings: { input: defaultInputSettings(), assist: 'light', quality: 'auto', fps: 60, master: 0.9, sfx: 0.9, music: 0.6, haptics: true, shake: 1, text: 1, colorblind: false, subtitles: true, goofy: false, units: 'metric', hud: true, meter: false, camera: 'chase' },
 });
 
@@ -85,13 +85,20 @@ function merge<T>(base: T, over: any): T {
   return o;
 }
 
+/** one-time fixes for saves from older versions */
+function patch(s: Save): Save {
+  // two thumbs landing together used to flip the camera, and the flip was kept
+  if (!s.flags.includes('camBehind')) { s.flags.push('camBehind'); s.settings.camera = 'chase'; if (s.settings.input.twoFinger === 'camera') s.settings.input.twoFinger = 'none'; }
+  return s;
+}
+
 export function loadSave(): { save: Save; fresh: boolean } {
   for (const k of [KEY, BAK]) {
     try {
       const s = localStorage.getItem(k);
       if (!s) continue;
       const d = JSON.parse(s);
-      if (d && typeof d.day === 'number' && typeof d.seed === 'number') return { save: merge(newSave(), d), fresh: false };
+      if (d && typeof d.day === 'number' && typeof d.seed === 'number') return { save: patch(merge(newSave(), d)), fresh: false };
     } catch { /* try the backup */ }
   }
   return { save: newSave(), fresh: true };

@@ -106,7 +106,7 @@ const tests = {
   // two fingers change the camera, through all of them, and pause works by touch
   async cameras() {
     const G = await open({ query: 'ride=1' }), { cdp, ev } = G, c = [];
-    await ev(() => { game.save.tutorial = true; });
+    await ev(() => { game.save.tutorial = true; game.save.settings.input.twoFinger = 'camera'; });
     for (let i = 0; i < 4; i++) { c.push(await ev(() => game.cam.mode)); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 220, id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 590, y: 220, id: 2 }] }); await wait(50); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 250, y: 220, id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 590, y: 220, id: 2 }] }); await wait(400); }
     await G.tapOn('Pause'); await wait(200); const p = await ev(() => menu.top?.name); await G.close();
     if (new Set(c).size < 3) throw new Error('cameras ' + c); if (p !== 'pause') throw new Error('pause: ' + p);

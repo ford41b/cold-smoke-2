@@ -32,7 +32,7 @@ export interface InputSettings {
   /** label the grab corners while airborne */
   hints: boolean;
 }
-export const defaultInputSettings = (): InputSettings => ({ sens: 1, swap: false, tilt: false, tiltSens: 1, oneHand: false, invertFlip: false, keys: structuredClone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, corners: [1, 2, 3, 4], twoFinger: 'camera', hints: true });
+export const defaultInputSettings = (): InputSettings => ({ sens: 1, swap: false, tilt: false, tiltSens: 1, oneHand: false, invertFlip: false, keys: structuredClone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD }, corners: [1, 2, 3, 4], twoFinger: 'none', hints: true });
 
 interface Touch { id: number; x0: number; y0: number; x: number; y: number; t0: number; side: 'L' | 'R'; role: 'stick' | 'act' | 'grab'; hx: number; hy: number; ht: number; flicked: number; moved: number; low: number; fresh: boolean }
 

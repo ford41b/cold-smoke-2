@@ -281,6 +281,12 @@ export class Forest {
       return lit(alb, N, terrainSun(wp).mul(shade), 0.45, inner.mul(0.85).add(0.15));
     };
 
+    /** 0 where a branch or trunk would hide the rider from the camera, 1 everywhere else */
+    const seeThrough = (wp: Node): Node => {
+      const a = U.focus.add(vec3(0, 0.9, 0)).sub(cameraPosition), w = wp.sub(cameraPosition);
+      const t = clamp(dot(w, a).div(max(dot(a, a), 0.01)), 0, 0.9);
+      return smoothstep(mix(1.5, 0.8, t), mix(3.2, 1.8, t), length(w.sub(a.mul(t))));
+    };
     // ---- near
     const sway = (p: Node, base: Node) => {
       const w = length(U.wind.xz);
@@ -307,7 +313,7 @@ export class Forest {
       const m = mat(null, { side: THREE.DoubleSide });
       (m as any).positionNode = world();
       const near = float(1).sub(treeShadow(wp).mul(0.55));
-      (m as any).fragmentNode = cut(mix(heartCut(tc), tx.a, isCard).greaterThan(thr), () => finish(look(tone, mix(float(0.05), tx.g, isCard), tc.z, N, wp, B.z, B.y, B.w, near, isTrunk), wp));
+      (m as any).fragmentNode = cut(mix(heartCut(tc), tx.a, isCard).greaterThan(mix(float(1.01), thr, seeThrough(wp))), () => finish(look(tone, mix(float(0.05), tx.g, isCard), tc.z, N, wp, B.z, B.y, B.w, near, isTrunk), wp));
       return m;
     };
     const caps = [260, 260, 60, 120];

@@ -25,7 +25,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
     () => [
       pick<Assist>('Assist', { off: 'All you. Scores pay 25% more.', light: 'Balances landings a little.', full: 'Holds you up and lines up landings. Scores pay 40% less.' }[S.assist], [['Off', 'off'], ['Light', 'light'], ['Full', 'full']], () => S.assist, (v) => { S.assist = v; }),
       pick('Stance', 'Which foot goes first.', [['Regular', false], ['Goofy', true]], () => S.goofy, (v) => { S.goofy = v; }),
-      pick('Camera', 'Two-finger tap switches while you ride.', [['Chase', 'chase'], ['Filmer', 'filmer'], ['Helmet', 'helmet']], () => S.camera, (v) => { S.camera = v; }),
+      pick('Camera', { chase: 'Always right behind you.', filmer: 'Riding alongside.', helmet: 'Through your goggles.' }[S.camera], [['Behind', 'chase'], ['Filmer', 'filmer'], ['Helmet', 'helmet']], () => S.camera, (v) => { S.camera = v; }),
       pick('Units', '', [['km/h', 'metric'], ['mph', 'imperial']], () => S.units, (v) => { S.units = v; }),
       sw('Show the dashboard', 'Speed, score and Flow while riding.', () => S.hud, (v) => { S.hud = v; }),
       row('Lesson', 'Two minutes with Marnie on Cub Meadow.', btn('Ride it again', () => m.ride(() => g.tut.start()), 'btn small', { disabled: g.locked })),
@@ -36,7 +36,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
       sw('One-handed mode', 'One thumb does it all: slide to lean, pull down to load, flick to pop. Double tap and hold to brake.', () => I.oneHand, (v) => { I.oneHand = v; }),
       sw('Tilt steering', 'Lean the phone to lean the board.', () => I.tilt, (v) => { I.tilt = v; if (v) { g.input.recentre(); void g.input.askTilt().then((ok) => { if (!ok) { I.tilt = false; done(); draw(); alertCard(m, 'No tilt sensor access', 'Your browser said no. You can allow motion access for this site in its settings.'); } }); } }),
       ...(I.tilt ? [range('Tilt sensitivity', '', 0.5, 2, 0.05, () => I.tiltSens, (v) => { I.tiltSens = v; })] : []),
-      pick('Two-finger tap', '', [['Camera', 'camera'], ['Photo mode', 'photo'], ['Nothing', 'none']], () => I.twoFinger, (v) => { I.twoFinger = v; }),
+      pick('Two-finger tap', 'Both thumbs tapping together counts, so it is off unless you want it.', [['Nothing', 'none'], ['Camera', 'camera'], ['Photo mode', 'photo']], () => I.twoFinger, (v) => { I.twoFinger = v; }),
       sw('Flip direction reversed', 'Flick up for a backflip instead.', () => I.invertFlip, (v) => { I.invertFlip = v; }),
       sw('Label the grab corners', 'Shown while you are in the air.', () => I.hints, (v) => { I.hints = v; }),
       ...['Top left', 'Bottom left', 'Top right', 'Bottom right'].map((n, i) => row(`${n} corner`, '', seg([1, 2, 3, 4].map((k) => [grabName(k, false, false), I.corners[i] === k]), (k) => { const j = I.corners.indexOf(k + 1); if (j >= 0) I.corners[j] = I.corners[i]; I.corners[i] = k + 1; done(); draw(); }))),

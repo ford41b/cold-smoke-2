@@ -26,6 +26,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | `node tests/e2e/layout.cjs` | Every screen fits small, notched and large-text phones |
 | `node tests/e2e/features.cjs` | Ghost links, clips, photo, lifts, collectibles, one-handed mode |
 | `node tests/e2e/events.cjs` | Contests, races and Line Hunter run to a result |
+| `node tests/e2e/camera.cjs` | The camera stays behind and centred in turns, stops, jumps, trees and the halfpipe, and trees never hide you |
 | `node tests/e2e/rewind.cjs` | Rewind appears after crashes and big falls only, and lands you with room to stop |
 | `node tests/e2e/rotate.cjs` | The picture keeps its shape when the phone turns or the browser bars move |
 | `node tests/e2e/wild.cjs` | Avalanches, caves, storm-only runs, tilt steering |
@@ -42,7 +43,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | Right thumb down, then flick up | Load, then ollie. Off a lip it adds height |
 | Right thumb flick in the air | Sideways spins, up and down flips |
 | Hold a corner in the air | Four grabs. Hold longer to tweak |
-| Two-finger tap | Chase, filmer, helmet camera |
+| Settings, Riding | Camera: behind (default), filmer or helmet |
 
 Keyboard: A D lean, W S weight, Space load and pop, arrows spin and flip, U J O L grabs, C camera, Esc pause, F photo. Game controllers work too. All of it can be remapped in Settings.
 

@@ -32,7 +32,6 @@ export class GameCamera {
   private tree: Tree = { x: 0, y: 0, z: 0, h: 0, r: 0, kind: 0, rot: 0 };
   /** camera velocity, for snowfall streaks */
   v = V();
-  private wide = 0;
 
   constructor(cam: PerspectiveCamera, world: World) {
     this.cam = cam;
@@ -64,10 +63,10 @@ export class GameCamera {
     const k = (r: number) => (snap ? 1 : damp(r, dt));
     const mode = a.ragOn && this.mode === 'helmet' ? 'chase' : this.mode;
     // heading follows the line of travel, not the nose of the board
-    const vy = sp > 1.2 && !a.ragOn ? m.velYaw() : a.ragOn ? this.yaw : a.yaw;
-    this.yaw += wrapPi(vy - this.yaw) * k(a.ragOn ? 1 : lerp(1.8, 5.2, smooth(1, 12, sp)) * (m.mode === 'air' ? 0.55 : 1));
+    // locked on behind: standing still or tumbling it holds its place instead of swinging round
+    const flat = Math.hypot(m.vel.x, m.vel.z), vy = !a.ragOn && flat > 0.8 ? m.velYaw() : snap && !a.ragOn ? a.yaw : this.yaw;
+    this.yaw += wrapPi(vy - this.yaw) * k(mode === 'chase' ? lerp(3, 16, smooth(0.8, 5, flat)) : lerp(1.8, 5.2, smooth(1, 12, sp)));
     const air = m.mode === 'air' ? smooth(0.15, 0.8, m.airTime) : 0;
-    this.wide += ((m.mode === 'air' && m.airTime + m.landT > 1 ? 1 : 0) - this.wide) * k(2.5);
     const shakeAmt = this.shake * (smooth(11, 30, sp) * 0.03 + m.chatter * 0.05 + (m.mode === 'snow' ? m.surf.rough * smooth(3, 14, sp) * 0.022 : 0));
     const n = (s: number, f: number) => Math.sin(this.time * f + s) * 0.6 + Math.sin(this.time * f * 1.73 + s * 2.1) * 0.4;
 
@@ -104,8 +103,8 @@ export class GameCamera {
       const g = this.world.heightAt(px, pz);
       py = Math.max(g + 0.75, lerp(g + 0.85, a.com.y - 0.6, air * 0.45));
     } else {
-      const d = (a.ragOn ? 6.4 : lerp(4.1, 5.5, smooth(3, 24, sp))) + this.wide * 1.8;
-      this.dist += (d - this.dist) * k(3);
+      // trees never move it: whatever is between camera and rider thins out instead (trees.ts, seeThrough)
+      this.dist += ((a.ragOn ? 5.6 : lerp(4.7, 5.2, smooth(3, 24, sp))) - this.dist) * k(2.5);
       px = a.com.x - Math.sin(this.yaw) * this.dist;
       pz = a.com.z + Math.cos(this.yaw) * this.dist;
       const g = this.world.heightAt(px, pz);
@@ -116,7 +115,7 @@ export class GameCamera {
       tgt.y += 0.12 - air * 0.4;
     }
     // slide around trunks and out of branches
-    if (!snap) for (let it = 0; it < 2; it++) {
+    if (!snap && mode === 'filmer') for (let it = 0; it < 2; it++) {
       const i0 = Math.floor(px / TREE_CELL), j0 = Math.floor(pz / TREE_CELL);
       for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
         if (!this.world.treeIn(i, j, this.tree)) continue;
@@ -130,14 +129,15 @@ export class GameCamera {
       // position carries the rider's velocity so speed never stretches the rope
       this.vel.set(m.vel.x, 0, m.vel.z);
       if (!a.ragOn) this.p.addScaledVector(this.vel, dt);
-      this.p.x += (want.x - this.p.x) * k(8); this.p.z += (want.z - this.p.z) * k(8); this.p.y += (want.y - this.p.y) * k(m.mode === 'air' ? 5 : 9);
+      const hold = mode !== 'chase' ? 8 : a.ragOn ? 22 : 30;
+      this.p.x += (want.x - this.p.x) * k(hold); this.p.z += (want.z - this.p.z) * k(hold); this.p.y += (want.y - this.p.y) * k(m.mode === 'air' ? 5 : 9);
       const g = this.world.heightAt(this.p.x, this.p.z) + 0.4;
       if (this.p.y < g) this.p.y = g;
     }
     this.t.lerp(tgt, snap ? 1 : 1);
     c.position.set(this.p.x + n(3, 27) * shakeAmt, this.p.y + n(1, 33) * shakeAmt + this.kick * 0.12, this.p.z + n(5, 29) * shakeAmt);
     c.lookAt(this.t);
-    const rl = mode === 'chase' ? clamp(-m.yawRate * sp * 0.0052, -0.1, 0.1) * (m.mode === 'snow' ? 1 : 0) * this.shake : 0;
+    const rl = mode === 'chase' ? clamp(-m.yawRate * sp * 0.002, -0.04, 0.04) * (m.mode === 'snow' ? 1 : 0) * this.shake : 0;
     this.roll += (rl - this.roll) * k(4);
     c.rotateZ(this.roll);
     this.setFov(this.fovBase + smooth(9, 30, sp) * 14 - (mode === 'filmer' ? 6 : 0), k(3));
