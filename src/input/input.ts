@@ -67,7 +67,7 @@ export class Input {
     for (const n of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart']) el.addEventListener(n, (e) => e.preventDefault(), { passive: false });
     window.addEventListener('keydown', (e) => this.key(e, true));
     window.addEventListener('keyup', (e) => this.key(e, false));
-    window.addEventListener('blur', () => { this.keys.clear(); this.touches.clear(); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.touches.clear(); this.lp.clear(); });
     window.addEventListener('deviceorientation', (e) => this.orient(e));
   }
 
@@ -135,7 +135,7 @@ export class Input {
     t.moved = Math.max(t.moved, Math.hypot(t.x - t.x0, t.y - t.y0));
     t.low = Math.max(t.low, t.y);
     // left touch that started in the air and drags becomes the stick again
-    if (t.side === 'L' && t.role === 'act' && !this.s.oneHand && t.moved > 16 && now - t.t0 > 90) { t.role = 'stick'; t.x0 = t.x; t.y0 = t.y; }
+    if (t.side === 'L' && t.role === 'act' && !this.s.oneHand && t.moved > 16 && now - t.t0 > 90 && ![...this.touches.values()].some((q) => q.role === 'stick')) { t.role = 'stick'; t.x0 = t.x; t.y0 = t.y; }
     if (t.role !== 'act') return;
     // flick: fast, straight, measured over a short sliding window
     if (now - t.ht > 90) { t.hx = t.x; t.hy = t.y; t.ht = now - 16; }
@@ -184,11 +184,33 @@ export class Input {
     if (!this.enabled) return;
     if (is('spinL')) this.queue.push({ fx: -1, fy: 0 });
     if (is('spinR')) this.queue.push({ fx: 1, fy: 0 });
-    if (is('flipF')) this.queue.push({ fx: 0, fy: 1 });
-    if (is('flipB')) this.queue.push({ fx: 0, fy: -1 });
+    const fl = this.s.invertFlip ? -1 : 1;
+    if (is('flipF')) this.queue.push({ fx: 0, fy: fl });
+    if (is('flipB')) this.queue.push({ fx: 0, fy: -fl });
     if (e.code.startsWith('Arrow')) e.preventDefault();
   }
   private held(a: Action) { return this.s.keys[a].some((k) => this.keys.has(k)); }
+  pad(): Gamepad | null {
+    const pads = navigator.getGamepads?.();
+    if (!pads) return null;
+    for (const p of pads) if (p && p.connected) return p;
+    return null;
+  }
+  padMute = false;
+  pollPad() {
+    const p = this.pad();
+    if (!p) { this.padPrev = []; return; }
+    if (this.padMute) { this.padPrev = p.buttons.map((b) => b.pressed); return; }
+    const B = this.s.pad;
+    for (const a of ['crouch', 'camera', 'pause', 'use', 'photo', 'music'] as const) {
+      const b = B[a];
+      if (b === undefined) continue;
+      const now_ = !!p.buttons[b]?.pressed;
+      if (a === 'crouch') { if (this.enabled && !now_ && this.padPrev[b] && !this.airborne) this.queue.push({ pop: true }); }
+      else if (now_ && !this.padPrev[b]) this.on(a);
+    }
+    this.padPrev = p.buttons.map((b) => b.pressed);
+  }
 
   /** Fold every device into one rider input. Returns the grab variant axis. */
   read(out: RiderInput, dt: number, airborne: boolean): number {
@@ -235,27 +257,19 @@ export class Input {
     }
     if (this.s.tilt) lean += this.tiltLean;
 
-    const p = navigator.getGamepads?.()[0];
-    if (p && p.connected) {
+    const p = this.pad();
+    if (p) {
       const dz = (v: number) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
       lean += dz(p.axes[0] ?? 0); weight -= dz(p.axes[1] ?? 0);
       const rx = dz(p.axes[2] ?? 0), ry = dz(p.axes[3] ?? 0), m = Math.hypot(rx, ry);
       const B = this.s.pad, dn = (a: Action) => { const b = B[a]; return b !== undefined && !!p.buttons[b]?.pressed; };
       if (dn('crouch')) crouch = 1;
       if (!airborne) crouch = Math.max(crouch, clamp01(ry));
-      if (airborne && m > 0.75 && this.padStick.armed) { this.padStick.armed = false; this.queue.push({ fx: Math.abs(rx) > 0.42 ? Math.sign(rx) : 0, fy: Math.abs(ry) > 0.42 ? -Math.sign(ry) : 0 }); }
+      if (airborne && m > 0.75 && this.padStick.armed) { this.padStick.armed = false; const fy = Math.abs(ry) > 0.42 ? -Math.sign(ry) : 0; this.queue.push({ fx: Math.abs(rx) > 0.42 ? Math.sign(rx) : 0, fy: this.s.invertFlip ? -fy : fy }); }
       if (!airborne && this.padStick.y > 0.4 && ry < -0.35) this.queue.push({ pop: true });
       if (m < 0.3) this.padStick.armed = true;
       if (Math.abs(ry) > 0.3 || m < 0.2) this.padStick.y = ry;
       for (let i = 0; i < 4; i++) if (dn(('grab' + (i + 1)) as Action)) grab = this.s.corners[i];
-      for (const a of ['crouch', 'camera', 'pause', 'use', 'photo', 'music'] as const) {
-        const b = B[a];
-        if (b === undefined) continue;
-        const now_ = !!p.buttons[b]?.pressed;
-        if (a === 'crouch') { if (!now_ && this.padPrev[b] && !airborne) this.queue.push({ pop: true }); }
-        else if (now_ && !this.padPrev[b]) this.on(a);
-      }
-      this.padPrev = p.buttons.map((b) => b.pressed);
     }
 
     out.lean = clamp(lean, -1, 1);
@@ -271,5 +285,5 @@ export class Input {
     const L = t.x < innerWidth * 0.5, T = t.y < innerHeight * 0.5;
     return this.s.corners[(L ? 0 : 2) + (T ? 0 : 1)];
   }
-  clear() { this.queue.length = 0; this.touches.clear(); this.kLean = this.kWeight = this.kCrouch = 0; this.brakeHold = false; }
+  clear() { this.queue.length = 0; this.touches.clear(); this.lp.clear(); this.kLean = this.kWeight = this.kCrouch = 0; this.brakeHold = false; }
 }

@@ -29,7 +29,7 @@
     <script>
       // if the game's own code cannot be fetched, say so instead of sitting on the loading board
       addEventListener('error', function (e) {
-        if (e.target && e.target.tagName === 'SCRIPT') document.getElementById('boot-text').textContent = 'The mountain did not load. Check your connection and reload.';
+        var bt = document.getElementById('boot-text'); if (e.target && e.target.tagName === 'SCRIPT' && bt) bt.textContent = 'The mountain did not load. Check your connection and reload.';
       }, true);
     </script>
     <script type="module" src="./src/main.ts"></script>

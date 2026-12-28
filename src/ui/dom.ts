@@ -83,7 +83,9 @@ const I: Record<string, string> = {
 export const icon = (n: keyof typeof I | string) => svg('0 0 24 24', `<g fill="currentColor">${I[n] ?? ''}</g>`, 'icon');
 
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-export const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+export const mmss = (t: number) => { const c = Math.max(0, Math.round(t * 100)), m = Math.floor(c / 6000), s = (c % 6000) / 100; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
+export const distFmt = (m: number, u: 'metric' | 'imperial', dec = 0) => u === 'imperial' ? `${dec ? (m * 3.28084).toFixed(dec) : fmt(m * 3.28084)} ft` : `${dec ? m.toFixed(dec) : fmt(m)} m`;
+export const windFmt = (ms: number, u: 'metric' | 'imperial') => u === 'imperial' ? `${Math.round(ms * 2.23694)} mph` : `${Math.round(ms * 3.6)} km/h`;
 
 /** A button that answers to a tap without waiting, and to the keyboard. */
 export function btn(label: Kid, on: (e: Event) => void, cls = 'btn', attrs: Attrs = {}): HTMLButtonElement {

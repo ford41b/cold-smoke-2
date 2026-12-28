@@ -130,7 +130,7 @@ export const mapScreen: Maker = (m: Menu) => {
     for (const p of PEAKS) if (p.id !== 'thimble' || secret) say(1, p.name, X(p.x), Y(p.z) - 24, 18);
     say(1, 'Village', X(VILLAGE.x), Y(VILLAGE.z) + 22, 15);
     if (z > 0.2) { say(2, 'Hollow Lake', X(LAKE.x), Y(LAKE.z) + 5, 13, '#1f5a74'); for (const q of GLADES) if (q[5] !== 'Thimble Trees' || secret) say(5, q[5], X(q[0]), Y(q[1]), 12, '#1c4a35'); }
-    if (z > 0.36) for (const b of BUILDINGS) if (b.name && (b as any).name !== 'Lost Cabin') { c.fillStyle = '#5b3a22'; c.fillRect(X(b.x) - 3, Y(b.z) - 3, 6, 6); say(6, b.name, X(b.x), Y(b.z) - 8, 11); }
+    if (z > 0.36) for (const b of BUILDINGS) if (b.name && b.id !== 'cabin') { c.fillStyle = '#5b3a22'; c.fillRect(X(b.x) - 3, Y(b.z) - 3, 6, 6); say(6, b.name, X(b.x), Y(b.z) - 8, 11); }
     const taken: number[][] = [];
     for (const [, t, x, y, px, col] of names.sort((a, b) => a[0] - b[0])) {
       c.font = font(px);
@@ -149,7 +149,7 @@ export const mapScreen: Maker = (m: Menu) => {
   const info = () => {
     const k: (Node | null)[] = [];
     const go = (l: string, on: () => void, first = true) => btn(l, on, first ? 'btn go' : 'btn');
-    const travel = (id: string) => m.ride(() => { g.prog.finishRun(); s.hour = Math.min(16.4, s.hour + (g.lifts.rideTime(id) * 0.6 + 20) / 300); g.lifts.arrive(id); g.prog.beginRun(); });
+    const travel = (id: string) => m.ride(() => { g.prog.finishRun(); s.hour = Math.max(s.hour, Math.min(16.4, s.hour + (g.lifts.rideTime(id) * 0.6 + 20) / 300)); g.lifts.arrive(id); g.prog.beginRun(); });
     const reach = (id: string) => g.lifts.view.lines.find((l) => l.def.serves.includes(id) && g.lifts.ridden(l.def.id) && !g.lifts.closed(l.def.id));
     if (!sel) {
       k.push(h('h2', null, 'Trail map'), h('p', { class: 'mut' }, `${Math.round(g.prog.coverage() * 100)}% of the runs ridden. Dashed gold is still waiting for you.`));
@@ -162,7 +162,7 @@ export const mapScreen: Maker = (m: Menu) => {
       if (shut) k.push(h('p', { class: 'warn' }, 'Closed. Opens after a storm.'));
       k.push(st ? h('p', { class: 'lbl' }, `Ridden ${st.rides} ${st.rides === 1 ? 'time' : 'times'}. ${st.best ? `Best ${mmss(st.best)}.` : ''}`) : h('p', { class: 'lbl' }, 'Never ridden top to bottom.'));
       if (free && !shut) {
-        if (l) k.push(go('Drop in', () => m.ride(() => { const p = t.at(6), q = t.at(20); g.prog.finishRun(); s.hour = Math.min(16.4, s.hour + (g.lifts.rideTime(l.def.id) * 0.6 + 20) / 300); g.hero.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 2); g.cam.snap(g.hero); g.lifts.lastLift = l.def.id; s.at = l.def.id; g.prog.beginRun(); })), st && d.rating !== 'park' ? go(gh ? `Race your ${mmss(gh.time)}` : 'Set a time', () => m.ride(() => g.events.startTrail(d.id)), false) : null);
+        if (l) k.push(go('Drop in', () => m.ride(() => { const p = t.at(6), q = t.at(20); g.prog.finishRun(); s.hour = Math.max(s.hour, Math.min(16.4, s.hour + (g.lifts.rideTime(l.def.id) * 0.6 + 20) / 300)); g.hero.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 2); g.cam.snap(g.hero); g.lifts.lastLift = l.def.id; s.at = l.def.id; g.prog.beginRun(); })), st && d.rating !== 'park' ? go(gh ? `Race your ${mmss(gh.time)}` : 'Set a time', () => m.ride(() => g.events.startTrail(d.id)), false) : null);
         else k.push(h('p', { class: 'mut' }, 'Ride a lift that serves it to unlock fast travel.'));
       }
     } else if (sel.k === 'lift') {
@@ -175,7 +175,7 @@ export const mapScreen: Maker = (m: Menu) => {
       if (free) k.push(go(b === undefined ? 'Drop in' : 'Run it again', () => m.ride(() => g.events.startLine(l.id))));
     } else if (sel.k === 'pin') {
       const i = +sel.id, p = s.pins[i], f = p?.id ? FINDS.find((q) => q.id === p.id) : null;
-      if (p) k.push(h('h2', null, f ? 'Spotted something' : 'Your pin'), h('p', null, `${Math.round(W.heightAt(p.x, p.z))} m up${W.trailAt(p.x, p.z, 40) ? `, near ${W.trailAt(p.x, p.z, 40)!.trail.def.name}` : ''}`), btn('Remove pin', () => { s.pins.splice(i, 1); sel = null; dirty = true; g.persist(); info(); }));
+      if (p) k.push(h('h2', null, f ? 'Spotted something' : 'Your pin'), h('p', null, `${s.settings.units === 'imperial' ? `${fmt(W.heightAt(p.x, p.z) * 3.28084)} ft` : `${Math.round(W.heightAt(p.x, p.z))} m`} up${W.trailAt(p.x, p.z, 40) ? `, near ${W.trailAt(p.x, p.z, 40)!.trail.def.name}` : ''}`), btn('Remove pin', () => { s.pins.splice(i, 1); sel = null; dirty = true; g.persist(); info(); }));
     }
     if (sel) k.push(btn('All lifts', () => { sel = null; dirty = true; info(); }, 'btn small'));
     side.replaceChildren(...k.filter((q): q is Node => !!q));
@@ -183,7 +183,8 @@ export const mapScreen: Maker = (m: Menu) => {
   };
   // drag, pinch, tap
   const P = new Map<number, { x: number; y: number; x0: number; y0: number }>();
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect(); P.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top, x0: e.clientX - r.left, y0: e.clientY - r.top }); });
+  let pinched = false;
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect(); P.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top, x0: e.clientX - r.left, y0: e.clientY - r.top }); if (P.size >= 2) pinched = true; });
   cv.addEventListener('pointermove', (e) => {
     const q = P.get(e.pointerId); if (!q) return;
     const r = cv.getBoundingClientRect(), nx = e.clientX - r.left, ny = e.clientY - r.top;
@@ -193,7 +194,9 @@ export const mapScreen: Maker = (m: Menu) => {
   });
   const up = (e: PointerEvent) => {
     const q = P.get(e.pointerId); P.delete(e.pointerId);
-    if (!q || e.type !== 'pointerup' || Math.hypot(q.x - q.x0, q.y - q.y0) > 9) return;
+    const wasPinch = pinched;
+    if (P.size === 0) pinched = false;
+    if (!q || wasPinch || e.type !== 'pointerup' || Math.hypot(q.x - q.x0, q.y - q.y0) > 9) return;
     let best: Pick | null = null, bd = 1e9;
     const rank = { pin: 0.5, line: 0.6, lift: 0.8, trail: 1, me: 1 };
     for (const t of hits) { const d = Math.hypot(t.x - q.x, t.y - q.y); if (d < t.r && d * rank[t.p.k] < bd) { bd = d * rank[t.p.k]; best = t.p; } }
