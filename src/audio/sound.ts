@@ -121,9 +121,10 @@ export class Sound {
     if (!this.tapNode) { this.tapNode = c.createMediaStreamDestination(); this.master.connect(this.tapNode); }
     return this.tapNode;
   }
+  musicDuck = 0;
   setVolumes() {
     if (!this.ctx) return;
-    this.master.gain.value = this.vol.master; this.sfx.gain.value = this.vol.sfx; this.amb.gain.value = this.vol.sfx; this.music.gain.value = this.vol.music * 0.55;
+    this.master.gain.value = this.vol.master; this.sfx.gain.value = this.vol.sfx; this.amb.gain.value = this.vol.sfx; this.music.gain.value = this.vol.music * 0.55 * (1 - this.musicDuck * 0.55);
   }
   suspend() { void this.ctx?.suspend(); }
   resume() { void this.ctx?.resume(); }
@@ -140,7 +141,7 @@ export class Sound {
     this.gust += dt * (0.4 + env.wind * 0.05);
     const gust = 0.6 + 0.4 * Math.sin(this.gust * 1.3) * Math.sin(this.gust * 0.47 + 1);
     this.set('storm', env.paused ? 0.02 : clamp(env.wind * 0.013 * gust + env.snow * 0.03, 0, 0.32), 260 + env.wind * 14 * gust, 0.4);
-    this.set('slide', env.slide * 1.3, 120 + env.slide * 120, 0.2);
+    this.set('slide', env.paused ? 0 : env.slide * 1.3, 120 + env.slide * 120, 0.2);
     this.set('guns', env.paused ? 0 : env.guns * 0.13, undefined, 0.3);
     this.set('crowd', env.crowd * 0.1, 700 + gust * 160, 0.5);
     this.hum!.g.gain.setTargetAtTime(env.hum * 0.16, this.ctx.currentTime, 0.2);

@@ -347,10 +347,26 @@ export class World {
       if (best) best.dist = Math.sqrt(best.dist);
       return best;
     }
-    for (const e of this.tgrid[j * TN + i]) {
-      if (e < ti || e >= ti + 4096) continue;
-      const r = this.segHit(t, e - ti, x, z);
-      if (r.dist < bd) { bd = r.dist; best = r; }
+    const pad = t.def.width / 2 + 40;
+    if (maxD <= pad) {
+      for (const e of this.tgrid[j * TN + i]) {
+        if (e < ti || e >= ti + 4096) continue;
+        const r = this.segHit(t, e - ti, x, z);
+        if (r.dist < bd) { bd = r.dist; best = r; }
+      }
+    } else {
+      const span = Math.max(0, maxD - pad);
+      const i0 = Math.max(0, Math.floor((x - span) / TC)), i1 = Math.min(TN - 1, Math.floor((x + span) / TC));
+      const j0 = Math.max(0, Math.floor((z - span) / TC)), j1 = Math.min(TN - 1, Math.floor((z + span) / TC));
+      const seen = new Set<number>();
+      for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
+        for (const e of this.tgrid[jj * TN + ii]) {
+          if (e < ti || e >= ti + 4096 || seen.has(e)) continue;
+          seen.add(e);
+          const r = this.segHit(t, e - ti, x, z);
+          if (r.dist < bd) { bd = r.dist; best = r; }
+        }
+      }
     }
     if (best) best.dist = Math.sqrt(best.dist);
     return best;

@@ -77,7 +77,7 @@ export class Music {
     this.tune = TUNES[this.index];
     this.echo!.delayTime.value = (60 / this.tune.bpm) * 0.75;
     this.step = this.bar = 0;
-    this.next = this.ctx!.currentTime + 0.08;
+    this.next = Math.max(this.ctx!.currentTime + 0.08, this.playing ? this.next : 0);
     this.playing = true;
     this.onTune?.(this.tune);
   }
@@ -89,6 +89,7 @@ export class Music {
   setDuck(v: number) {
     if (!this.snd?.ctx || Math.abs(v - this.duck) < 0.02) return;
     this.duck = v;
+    this.snd.musicDuck = v;
     const t = this.snd.ctx.currentTime;
     this.snd.musicLP.frequency.setTargetAtTime(18000 * Math.pow(0.022, v), t, v > 0.1 ? 0.09 : 0.18);
     this.snd.music.gain.setTargetAtTime(this.snd.vol.music * 0.55 * (1 - v * 0.55), t, 0.1);

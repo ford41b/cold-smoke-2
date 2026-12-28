@@ -833,7 +833,7 @@ export class RiderSim {
         const d = Math.hypot(ex, ez), dyy = p.y - (q[1] + dy * u);
         const al = (this.vel.x * dx + this.vel.z * dz) / (Math.hypot(dx, dz) * Math.max(0.1, Math.hypot(this.vel.x, this.vel.z)));
         const vy = this.vel.y - (dy / L) * this.speed * Math.sign(al);
-        if (d < reach + r.width / 2 && dyy > -0.34 && dyy < 0.3 && Math.abs(al) > 0.72 && (this.mode === 'snow' ? dyy > -0.3 : vy < 1.5)) {
+        if (d < reach + r.width / 2 && dyy > -0.34 && dyy < 0.3 && Math.abs(al) > 0.72 && (this.mode === 'snow' ? dyy > -0.3 : vy < 1.5 && Math.abs(wrapPi(this.flip)) < 0.7)) {
           const rel = wrapPi(this.yaw - Math.atan2(dx, -dz) - (al < 0 ? Math.PI : 0));
           this.rail = r;
           this.railS = s0 + u * L;
@@ -941,11 +941,11 @@ export class RiderSim {
           const push = tmpTree.r + 0.31 - d;
           p.x += nx * push; p.z += nz * push;
           if (this.mode === 'air') { this.com.x += nx * push; this.com.z += nz * push; }
-        } else if (d < tmpTree.h * 0.14 + 0.4 && tmpTree.kind !== 2 && !this.trees.has(id)) {
+        } else if (p.y < tmpTree.y + tmpTree.h * 0.9 && d < tmpTree.h * 0.14 + 0.4 && tmpTree.kind !== 2 && !this.trees.has(id)) {
           this.trees.add(id);
           this.ev.onBrush?.({ ...tmpTree });
           this.vel.x *= 0.985; this.vel.z *= 0.985;
-        } else if (d < 2.6 && hs > 8 && !this.trees.has(id + 0.5)) {
+        } else if (p.y < tmpTree.y + tmpTree.h * 0.9 && d < 2.6 && hs > 8 && !this.trees.has(id + 0.5)) {
           const ahead = this.vel.x * dx + this.vel.z * dz;
           if (ahead > 0) { this.trees.add(id + 0.5); this.ev.onNearMiss?.(d, hs); }
         }
