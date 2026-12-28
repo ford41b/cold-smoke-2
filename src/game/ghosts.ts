@@ -136,7 +136,7 @@ export class GhostRider {
     m.mode = flags & 1 ? 'air' : 'snow';
     m.airTime = flags & 1 ? m.airTime + dt : 0;
     m.switchStance = !!(flags & 4);
-    m.grab = flags >> 3; m.grabBlend = m.grab ? 1 : 0;
+    m.grab = clamp(flags >> 3, 0, 4); m.grabBlend = m.grab ? 1 : 0;
     m.leg = flags & 1 ? 0.72 : 0.86 - Math.abs(m.edge) * 0.16;
     m.com = { x, y: m.pos.y + m.leg, z };
     w.normalAt(x, z, 1.2, m.n);
@@ -144,5 +144,5 @@ export class GhostRider {
     this.a.animate(Math.max(dt, 0.0001));
   }
   show(v: boolean) { this.a.mesh.group.visible = v; }
-  dispose() { this.g.eng.scene.remove(this.a.mesh.group); }
+  dispose() { this.g.eng.scene.remove(this.a.mesh.group); this.a.mesh.dispose(); }
 }

@@ -60,7 +60,7 @@ export class Judge {
   private stall = 0;
   private butterAng = 0;
   private preButter = 0;
-  private railInfo: { r: Rail; entry: { spin: number; flip: number } | null; yaw0: number; turns: number; sw: boolean } | null = null;
+  private railInfo: { r: Rail; entry: { spin: number; flip: number } | null; yaw0: number; turns: number; sw: boolean; ns: number } | null = null;
   airGrab = '';
   onTrick: (t: Judged) => void = () => {};
   onFlow: (level: number, up: boolean) => void = () => {};
@@ -176,8 +176,8 @@ export class Judge {
     this.addFlow(i.grade === 'perfect' ? 7 : i.grade === 'clean' ? 3 : -9);
   }
 
-  railStart(r: Rail, yaw: number) {
-    this.railInfo = { r, entry: this.sim.railEntry, yaw0: yaw, turns: this.sim.railYawT, sw: this.sim.switchStance };
+  railStart(r: Rail, yaw: number, ns = this.nsTake) {
+    this.railInfo = { r, entry: this.sim.railEntry, yaw0: yaw, turns: this.sim.railYawT, sw: this.sim.switchStance, ns };
   }
   railEnd(r: Rail, time: number, clean: boolean) {
     const I = this.railInfo;
@@ -185,7 +185,7 @@ export class Judge {
     if (!I || time < 0.18) return;
     const q = ((Math.round(I.turns / (Math.PI / 2)) % 4) + 4) % 4;
     const spinIn = I.entry ? Math.round(Math.abs(I.entry.spin) / (Math.PI / 2)) * 90 : 0;
-    const nm = q === 0 ? '50-50' : q === 2 ? 'Switch 50-50' : (q === 1) === (this.nsTake > 0) ? 'Frontside Boardslide' : 'Backside Lipslide';
+    const nm = q === 0 ? '50-50' : q === 2 ? 'Switch 50-50' : (q === 1) === (I.ns > 0) ? 'Frontside Boardslide' : 'Backside Lipslide';
     const swaps = Math.round(Math.abs(this.sim.railYawT - I.turns) / (Math.PI / 2));
     const len = Math.abs(this.sim.railV) * time;
     this.commit({
@@ -222,7 +222,7 @@ export class Judge {
     const had = this.combo;
     this.combo = 0;
     this.comboPts = 0;
-    if (bail) { this.flow = 0; this.setLevel(); this.carves = 0; }
+    if (bail) { this.flow = 0; this.setLevel(); this.carves = 0; this.railInfo = null; }
     return had;
   }
 }

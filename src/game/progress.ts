@@ -11,6 +11,7 @@ import type { DayInfo } from './day.ts';
 import type { Save } from './save.ts';
 import { mulberry32 } from '../core/noise.ts';
 import { clamp, clamp01 } from '../core/math.ts';
+import { distFmt } from '../ui/dom.ts';
 
 export interface RunStats {
   t0: number; time: number; trails: string[]; dist: number; vert: number; top: number; score: number; bails: number; near: number; first: number; rails: number; airs: number; grabbed: number; airtime: number; big: Set<string>; best: Judged | null; storm: boolean; maxY: number; carves: number; drops: number; goals: string[];
@@ -79,6 +80,7 @@ export class Progress implements System {
       this.liftsToday.add(id);
     });
     g.lifts.onTop.push(() => this.beginRun());
+    this.ft = g.save.stats.firstTracks ?? 0;
     this.newDay();
     this.apply();
   }
@@ -88,7 +90,13 @@ export class Progress implements System {
   get levelK() { const l = this.level, a = xpFor(l); return (this.g.save.xp - a) / (xpFor(l + 1) - a); }
   stat(k: string, v: number) { this.g.stat(k, v); }
   best(k: string, v: number): boolean { const b = this.g.save.best; if (v > (b[k] ?? 0)) { b[k] = v; return true; } return false; }
-  cash(v: number) { this.g.save.cash = Math.round(this.g.save.cash + v); this.dayTop.cash += v; }
+  private cashFrac = 0;
+  cash(v: number) {
+    this.cashFrac += v;
+    const whole = Math.trunc(this.cashFrac);
+    if (whole) { this.cashFrac -= whole; this.g.save.cash += whole; }
+    this.dayTop.cash += v;
+  }
   xp(v: number) {
     const s = this.g.save, a = this.level;
     s.xp += Math.round(v);
@@ -115,10 +123,15 @@ export class Progress implements System {
     this.apply(); this.g.persist();
     return true;
   }
-  apply() {
+  private lastWet = -1;
+  applyParams() {
     const g = this.g, m = g.hero.sim;
+    this.lastWet = g.snow.wet;
     Object.assign(m.p, composeParams(g.save, g.day, g.snow.wet));
-    g.hero.mesh.setOutfit(g.save.outfit);
+  }
+  apply() {
+    this.applyParams();
+    this.g.hero.mesh.setOutfit(this.g.save.outfit);
   }
 
   // ------------------------------------------------------------- goals
@@ -143,7 +156,16 @@ export class Progress implements System {
       if (!st?.signed) continue;
       const m = this.mission(sp);
       if (!m || m.ev !== ev) continue;
-      const k = `ms_${m.id}`, v = m.test(d);
+      const k = `ms_${m.id}`;
+      const v = m.test(d);
+      if (m.id === 'g1' && v && d.peak) {
+        const idx = ['hearth', 'anvil', 'halo', 'hollowback', 'thimble'].indexOf(d.peak);
+        if (idx < 0) continue;
+        const bit = 1 << idx, mask = s.stats.ms_g1_mask ?? 0;
+        if (mask & bit) continue;
+        if (s.stats.ms_g1_mask === undefined) s.stats[k] = 0;
+        s.stats.ms_g1_mask = mask | bit;
+      }
       if (!v) continue;
       s.stats[k] = m.mode === 'max' ? Math.max(s.stats[k] ?? 0, v) : (s.stats[k] ?? 0) + v;
       if (s.stats[k] >= m.goal) {
@@ -159,15 +181,36 @@ export class Progress implements System {
 
   newDay() {
     const g = this.g, s = g.save, r = mulberry32(s.seed * 31 + s.day * 977);
-    const pool = DAILY_POOL.filter((q) => (q.level ?? 1) <= this.level && this.level - (q.level ?? 1) < 12);
-    const out: Goal[] = [];
-    while (out.length < 3 && pool.length) { const q = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (out.some((o) => o.ev === q.ev && q.ev !== 'trick' && q.ev !== 'trail')) continue; if (out.filter((o) => o.ev === q.ev).length > 1) continue; out.push(q); }
-    this.daily = out;
-    if (s.daily.day !== s.day) s.daily = { day: s.day, prog: [0, 0, 0], done: [false, false, false] };
+    if (s.daily.day === s.day && s.daily.ids && s.daily.ids.length > 0 && s.daily.ids.every((i) => i >= 0 && i < DAILY_POOL.length)) {
+      this.daily = s.daily.ids.map((i) => DAILY_POOL[i]);
+    } else {
+      const pool = DAILY_POOL.filter((q) => (q.level ?? 1) <= this.level && this.level - (q.level ?? 1) < 12);
+      const out: Goal[] = [];
+      const pickFrom = (src: Goal[]) => {
+        while (out.length < 3 && src.length) {
+          const q = src.splice(Math.floor(r() * src.length), 1)[0];
+          if (out.includes(q)) continue;
+          if (out.some((o) => o.ev === q.ev && q.ev !== 'trick' && q.ev !== 'trail')) continue;
+          if (out.filter((o) => o.ev === q.ev).length > 1) continue;
+          out.push(q);
+        }
+      };
+      pickFrom(pool);
+      if (out.length < 3) {
+        const fallback = DAILY_POOL.filter((q) => (q.level ?? 1) <= this.level && !out.includes(q)).sort((a, b) => (b.level ?? 1) - (a.level ?? 1));
+        pickFrom(fallback);
+      }
+      this.daily = out;
+      const ids = out.map((q) => DAILY_POOL.indexOf(q));
+      if (s.daily.day !== s.day) s.daily = { day: s.day, ids, prog: [0, 0, 0], done: [false, false, false] };
+      else s.daily.ids = ids;
+    }
     this.railsToday.clear(); this.liftsToday.clear(); this.legs.clear();
     this.flowMax = 0;
+    this.topK = 0;
     this.runs = [];
     this.dayTop = { score: 0, best: null, runs: 0, xp: 0, cash: 0 };
+    this.applyParams();
   }
 
   // ------------------------------------------------------------- runs
@@ -231,7 +274,7 @@ export class Progress implements System {
       this.stat('drops', 1);
       this.best('drop', h);
       this.craft('freeride', 24 + h * 9);
-      this.g.judge.award(70 + h * 34, `${h.toFixed(1)} m drop`);
+      this.g.judge.award(70 + h * 34, `${distFmt(h, this.g.save.settings.units, 1)} drop`);
       this.emit('drop', { h, id: f?.id });
     }
     if (i.grade === 'perfect' && i.airTime > 0.5) this.stat('perfect', 1);
@@ -244,7 +287,8 @@ export class Progress implements System {
     const m = g.hero.sim, r = this.run, v = m.speed;
     r.dist += v * dt;
     if (m.pos.y > r.maxY) r.maxY = m.pos.y;
-    if (v > r.top) { r.top = v; const k = Math.floor(v * 3.6); if (k > this.topK) { this.topK = k; if (k % 5 === 0) this.emit('speed', { kmh: k }); this.best('speed', v); } }
+    if (Math.abs(g.snow.wet - this.lastWet) > 0.04) this.applyParams();
+    if (v > r.top) { r.top = v; const k = Math.floor(v * 3.6); if (k > this.topK) { this.topK = k; this.emit('speed', { kmh: k }); this.best('speed', v); } }
     if (g.wx.snow > 0.3) r.storm = true;
     const c = g.judge.carves;
     if (c > this.wasCarves) { r.carves = Math.max(r.carves, c); this.craft('racing', 5 + v * 0.5); this.best('carves', c); this.emit('carves', { n: c, trail: g.hud.hit?.trail.def.id }); }
@@ -285,7 +329,7 @@ export class Progress implements System {
     this.run.trails.push(id);
     if (!was) { g.hud.toast(t.def.name, 'First time down. It is on your map now.', 'gold'); this.xp(40 + ({ green: 0, blue: 20, black: 60, double: 120, park: 20, track: 30 } as any)[t.def.rating]); g.snd.chime(3); }
     else if (best && had) g.hud.toast(`${t.def.name}: best time`, `${(had - time).toFixed(1)} s faster`, 'gold');
-    this.emit('trail', { id, time, bails, brush, rating: t.def.rating, storm, freshPeak: !peaks.has(t.def.peak) });
+    this.emit('trail', { id, time, bails, brush, rating: t.def.rating, storm, peak: t.def.peak, freshPeak: !peaks.has(t.def.peak) });
     this.onTrail.forEach((f) => f({ id, time, bails, best, score }));
   }
   private mark(id: string, s: number, len: number) {

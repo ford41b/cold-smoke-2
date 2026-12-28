@@ -42,6 +42,7 @@ export class Tutorial implements System {
   }
 
   start(then?: () => void) {
+    if (this.on || this.coach) this.cancel();
     const g = this.g, t = g.world.trail('cub_meadow'), p = t.at(16), q = t.at(30);
     this.on = true; this.i = -1; this.time = 0; this.then = then ?? null; this.helped = 0;
     this.left = this.right = this.pops = this.lands = this.braked = 0; this.spun = false; this.resetT = 0;
@@ -87,17 +88,26 @@ export class Tutorial implements System {
     g.hud.hint(st.hint);
   }
 
-  finish(skipped: boolean) {
+  cancel() {
     const g = this.g;
-    if (!this.on) return;
+    if (!this.on && !this.coach) return;
     this.on = false;
+    this.resetT = 0;
     this.skipBtn.remove();
     g.hud.hint(null);
     g.hud.hush();
     g.hud.point(null);
-    if (this.coach) g.eng.scene.remove(this.coach.mesh.group);
-    this.coach = null; this.ap = null;
+    if (this.coach) { g.eng.scene.remove(this.coach.mesh.group); this.coach.mesh.dispose(); }
+    this.coach = null; this.ap = null; this.then = null;
     g.locked = false; g.crowd.on = true; g.wxHold = null; g.wxT = 0;
+    g.applySettings();
+  }
+
+  finish(skipped: boolean) {
+    const g = this.g;
+    if (!this.on) return;
+    const then = this.then;
+    this.cancel();
     const first = !g.save.tutorial;
     g.applySettings();
     g.save.tutorial = true;
@@ -109,7 +119,7 @@ export class Tutorial implements System {
     g.persist();
     const line = skipped ? '' : 'That is all I have. This is the Hearthstone Quad. Go up. Come down. Repeat for life.';
     // walk over to the quad together
-    g.fade(() => { g.lifts.line('hearth_quad'); g.prog.beginRun(); if (line) g.hud.say('Marnie', line, 7); this.then?.(); }, 0.3);
+    g.fade(() => { if (g.scene !== 'ride') return; g.lifts.line('hearth_quad'); g.prog.beginRun(); if (line) g.hud.say('Marnie', line, 7); then?.(); }, 0.3);
   }
 
   update(dt: number) {
@@ -151,6 +161,7 @@ export class Tutorial implements System {
     this.resetT = 1;
     g.fade(() => {
       this.resetT = 0;
+      if (!this.on || !this.coach) return;
       const p = t.at(back, off), q = t.at(back + 14, off);
       h.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 4); g.cam.snap(h);
       const c = t.at(back + 12, 4); C.place(c.x, c.z, h.yaw, 4); ap.s = back + 12;

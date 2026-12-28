@@ -94,6 +94,7 @@ export class Game {
   density = 1;
   wxT = 0;
   bailHold = 0;
+  private bailTouchClear = true;
   runDist = 0;
   airTop = 0;
   duckT = 0;
@@ -203,10 +204,11 @@ export class Game {
         this.judge.breakCombo(true);
         this.snd.flowDown();
         this.bailHold = 0;
+        this.bailTouchClear = this.input.touches.size === 0;
         h.burst(this.spray, h.pos.x, s.pos.y, h.pos.z, 2.6, 0.7, Math.round(46 * this.density));
         this.hooks.bail.forEach((f) => f(cause, sp));
       },
-      onRail: (r) => { this.snd.clank(r.kind); this.hap.impact(0.25); this.judge.railStart(r, s.yaw); },
+      onRail: (r) => { this.snd.clank(r.kind); this.hap.impact(0.25); this.judge.railStart(r, s.yaw, h.ns); },
       onRailEnd: (r, t, clean) => { this.judge.railEnd(r, t, clean); this.snd.clank(r.kind); },
       onBrush: (t) => {
         this.snd.brush(1);
@@ -289,19 +291,21 @@ export class Game {
   /** Clock, sky and snow. */
   private eye = 1;
   private climate(dt: number) {
-    const s = this.snow, h = this.save.hour;
-    this.trafT += dt * CLOCK;
-    if (this.trafT > 0.04 && h < 16.2) { this.traffic(this.trafT); this.trafT = 0; }
+    const s = this.snow, h = this.save.hour, active = this.scene === 'ride' || this.scene === 'lift';
+    if (active) {
+      this.trafT += dt * CLOCK;
+      if (this.trafT > 0.04 && h < 16.2) { this.traffic(this.trafT); this.trafT = 0; }
+    }
     this.wxT -= dt;
     if (this.wxT > 0) return;
     this.wxT = 0.2;
     this.wx = weatherAt(this.day, this.save.seed, h);
     if (this.wxHold) Object.assign(this.wx, this.wxHold);
     // falling snow refills tracks: a storm hour puts down a few centimetres
-    if (this.wx.snow > 0.05 && !this.paused) s.snowfall(this.wx.snow * 0.2 * CLOCK * 0.05);
+    if (active && this.wx.snow > 0.05 && !this.paused) s.snowfall(this.wx.snow * 0.2 * CLOCK * 0.05);
     const warm = this.day.phase === 'spring' ? smooth(9.6, 13.2, h) * (1 - 0.65 * this.wx.cloud) : 0;
     s.wet = warm;
-    s.ice = this.day.phase === 'spring' ? lerp(0.62, 0.05, smooth(8.8, 11, h)) : clamp(s.ice + 0.000012, 0, 0.5);
+    s.ice = this.day.phase === 'spring' ? lerp(0.62, 0.05, smooth(8.8, 11, h)) : active ? clamp(s.ice + 0.000012, 0, 0.5) : s.ice;
     U.wet.value = s.wet;
     U.ice.value = s.ice;
     U.fresh.value = s.fresh;
@@ -323,7 +327,7 @@ export class Game {
       this.hap.tick();
     }
     if (a === 'music') this.music.skip();
-    if (a === 'use') this.hud.pressUse();
+    if (a === 'use' && !this.paused && this.scene === 'ride') this.hud.pressUse();
   }
   slow(sec: number, scale = 0.35) { this.slowT = sec; this.timeScale = scale; }
 
@@ -337,17 +341,26 @@ export class Game {
   /** a race, contest or tutorial is running: no lifts, no menus of the free hill */
   locked = false;
   private fading = false;
+  private fadeQ: (() => void)[] = [];
   fade(swap: () => void, t = 0.22) {
     if (this.manual) { swap(); return; }
-    if (this.fading) return;
+    if (this.fading) { this.fadeQ.push(swap); return; }
     this.fading = true;
-    this.hud.cover(() => { this.fading = false; swap(); }, t);
+    this.hud.cover(() => {
+      this.fading = false;
+      swap();
+      while (this.fadeQ.length) this.fadeQ.shift()!();
+    }, t);
   }
   level() { return levelFor(this.save.xp); }
   award(note: string, pts: number) { this.judge.award(pts, note); }
   stat(k: string, v: number) { this.save.stats[k] = (this.save.stats[k] ?? 0) + v; }
 
-  persist() { if (!(window as any).noPersist) writeSave(this.save); }
+  persist() {
+    if ((window as any).noPersist) return;
+    const realHour = this.replay?.savedHour;
+    writeSave(realHour !== undefined ? { ...this.save, hour: realHour } : this.save);
+  }
 
   // ------------------------------------------------------------- frame
   start() {
@@ -413,9 +426,16 @@ export class Game {
     if (this.shed === 4) { this.density *= 0.6; }
     this.frames.length = 0;
   }
+  restoreQuality() {
+    this.shed = 0;
+    this.eng.restore();
+    this.density = this.eng.q.particles / 1400;
+    this.frames.length = 0;
+  }
 
   tick(real: number) {
     if (this.scene === 'boot') return;
+    this.input.pollPad();
     let dt = real;
     if (this.slowT > 0) { this.slowT -= real; if (this.slowT <= 0) this.timeScale = 1; }
     dt *= this.timeScale;
@@ -445,6 +465,7 @@ export class Game {
     this.view.update(dt, this.save.hour, this.eng.camera.position, this.day.phase === 'early');
     this.cave = inCave(this.eng.camera.position.x, this.eng.camera.position.z);
     this.flakes.set(this.wx.snow * (1 - this.cave));
+    this.flakes.step(dt);
     this.flakes.camVel.value.copy(this.cam.v);
     h.mesh.hideHead.value = (this.cam.mode === 'helmet' && !this.camera && !h.ragOn) || (this.scene === 'lift' && !!h.seat) ? 1 : 0;
     this.tape.frame(dt);
@@ -482,6 +503,7 @@ export class Game {
   /** first tracks and distance */
   private lastCell = '';
   firstRun = 0;
+  private firstCells = 0;
   private heroSnow(dt: number) {
     const m = this.hero.sim;
     this.runDist += m.speed * dt;
@@ -492,9 +514,10 @@ export class Game {
     const untouched = this.snow.addTrack(m.pos.x, m.pos.z, 46);
     if (untouched && m.surf.powder > 0.13) {
       this.firstRun++;
+      this.firstCells++;
       this.save.stats.firstTracks = (this.save.stats.firstTracks ?? 0) + 8;
       this.judge.addFlow(0.8);
-      if (this.firstRun % 12 === 0) this.judge.award(120, 'First tracks');
+      if (this.firstCells % 12 === 0) this.judge.award(120, 'First tracks');
     }
   }
 
@@ -506,8 +529,9 @@ export class Game {
     else if ((k.t -= dt) <= 0 && h.sim.mode === 'snow') { k.x = p.x; k.z = p.z; k.yaw = h.sim.yaw; k.t = 1; }
     if (!h.ragOn) return;
     this.bailHold += dt;
+    if (this.input.touches.size === 0) this.bailTouchClear = true;
     const slow = h.rag.speed < 1.1 && this.bailHold > 1.1;
-    const tap = this.bailHold > 0.9 && (this.input.touches.size > 0 || this.hero.input.crouch > 0.5);
+    const tap = this.bailHold > 0.9 && ((this.bailTouchClear && this.input.touches.size > 0) || this.hero.input.crouch > 0.5);
     if (slow || tap || this.bailHold > 5.5) this.getUp();
   }
   getUp() {

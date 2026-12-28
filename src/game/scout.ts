@@ -6,6 +6,7 @@ import { lineKnown } from './events.ts';
 import { Solid, solid } from '../render/solid.ts';
 import { Puff } from '../render/particles.ts';
 import { lerp } from '../core/math.ts';
+import { distFmt } from '../ui/dom.ts';
 
 export interface Target { kind: 'line' | 'find' | 'pin'; id: string; name: string; x: number; y: number; z: number }
 const MAX_PINS = 12;
@@ -44,7 +45,11 @@ export class Scout implements System {
     }
     if (this.T > 0) return;
     this.T = 0.4;
-    const c = g.eng.camera.position;
+    this.refreshVis();
+  }
+
+  private refreshVis() {
+    const g = this.g, c = g.eng.camera.position;
     for (const o of this.items) o.m.visible = !g.save.found.includes(o.f.id) && (c.x - o.f.x) ** 2 + (c.z - o.f.z) ** 2 < 620 * 620;
   }
 
@@ -75,6 +80,7 @@ export class Scout implements System {
     void dt;
     if (this.T > 0) return;
     this.T = 0.15;
+    this.refreshVis();
     const g = this.g, c = g.eng.camera, f = this.dir.set(0, 0, -1).transformDirection(c.matrixWorld);
     let best: Target | null = null, bs = 0;
     const test = (kind: Target['kind'], id: string, name: string, x: number, z: number, far: number, cone: number) => {
@@ -85,8 +91,9 @@ export class Scout implements System {
       if (!this.clear(x, y, z)) return;
       bs = k; best = { kind, id, name, x, y, z };
     };
-    for (const l of LINES) if (!lineKnown(g, l) && l.id !== 'stash') for (const p of l.pts) test('line', l.id, l.name, p[0], p[1], 900, 0.955);
-    for (const o of FINDS) if (!g.save.found.includes(o.id) && !this.seen.has(o.id)) test('find', o.id, o.kind === 'goggles' ? 'something shiny' : o.kind === 'sign' ? 'an old sign' : 'something odd', o.x, o.z, 330, 0.965);
+    const onSecret = g.lifts.ride?.l.def.id === 'thimble_single';
+    for (const l of LINES) if (!lineKnown(g, l) && (l.id !== 'stash' || onSecret)) for (const p of l.pts) test('line', l.id, l.name, p[0], p[1], 900, 0.955);
+    for (const o of FINDS) if (!g.save.found.includes(o.id) && !this.seen.has(o.id)) test('find', o.id, o.kind === 'goggles' ? 'something shiny' : o.kind === 'sign' ? 'an old sign' : 'something odd', o.x, o.z, 400, 0.965);
     this.target = best;
   }
   /** Mark whatever is in the middle of the view. */
@@ -103,7 +110,7 @@ export class Scout implements System {
     if (t) {
       this.seen.add(t.id);
       this.pin(t.x, t.z, t.id);
-      g.hud.toast('Marked on your map', `${t.name[0].toUpperCase()}${t.name.slice(1)}, ${Math.round(Math.hypot(t.x - g.hero.pos.x, t.z - g.hero.pos.z))} m away.`, 'gold');
+      g.hud.toast('Marked on your map', `${t.name[0].toUpperCase()}${t.name.slice(1)}, ${distFmt(Math.hypot(t.x - g.hero.pos.x, t.z - g.hero.pos.z), g.save.settings.units)} away.`, 'gold');
       this.target = null;
       return true;
     }

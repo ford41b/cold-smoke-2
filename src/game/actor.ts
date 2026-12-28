@@ -226,7 +226,7 @@ export class Actor {
   }
 
   private poseRag(dt: number) {
-    if (dt > 0.0005) this.rag.update(dt);
+    if (dt > 0.0005) { this.rag.obstacles = this.sim.obstacles; this.rag.update(dt); }
     const p = this.rag.p, j = this.joints;
     const g = (i: number, o: Vector3) => o.set(p[i * 3] - ox, p[i * 3 + 1] - oy, p[i * 3 + 2] - oz);
     const ox = p[0], oy = p[1], oz = p[2];

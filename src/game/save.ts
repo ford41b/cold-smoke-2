@@ -52,7 +52,7 @@ export interface Save {
   pins: { x: number; z: number; id?: string }[];
   /** lift top to come back to today */
   at: string;
-  daily: { day: number; prog: number[]; done: boolean[] };
+  daily: { day: number; ids?: number[]; prog: number[]; done: boolean[] };
   events: Record<string, number>;
   sponsors: Record<string, { rep: number; done: string[]; signed: boolean }>;
   rivals: Record<string, { met: number; beat: number; lost: number }>;
@@ -109,7 +109,9 @@ export function loadSave(): { save: Save; fresh: boolean } {
 export function writeSave(s: Save): boolean {
   try {
     const cur = localStorage.getItem(KEY);
-    if (cur) localStorage.setItem(BAK, cur);
+    if (cur) {
+      try { const d = JSON.parse(cur); if (d && typeof d.day === 'number' && typeof d.seed === 'number') localStorage.setItem(BAK, cur); } catch { /* do not overwrite backup with corrupt save */ }
+    }
     localStorage.setItem(KEY, JSON.stringify(s));
     return true;
   } catch { return false; }

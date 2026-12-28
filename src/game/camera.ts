@@ -41,6 +41,9 @@ export class GameCamera {
   snap(a: Actor) {
     this.yaw = a.sim.speed > 1 ? a.sim.velYaw() : a.yaw;
     this.dist = 5;
+    this.kick = 0;
+    this.kickV = 0;
+    this.roll = 0;
     this.place(a, 1, true);
     this.prev.copy(this.cam.position);
     this.v.set(0, 0, 0);
@@ -124,7 +127,11 @@ export class GameCamera {
       }
     }
     const want = V().set(px, py, pz);
-    if (snap) this.p.copy(want);
+    if (snap) {
+      this.p.copy(want);
+      const g = this.world.heightAt(this.p.x, this.p.z) + 0.45;
+      if (this.p.y < g) this.p.y = g;
+    }
     else {
       // position carries the rider's velocity so speed never stretches the rope
       this.vel.set(m.vel.x, 0, m.vel.z);

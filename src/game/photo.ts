@@ -31,7 +31,8 @@ export class Photo {
   fov = 48;
   rider = true;
   private c = new Vector3();
-  private back: { scene: Game['scene']; cam: Game['camera']; paused: boolean } | null = null;
+  private back: { scene: Game['scene']; cam: Game['camera']; paused: boolean; lookOn: boolean; enabled: boolean } | null = null;
+  private vigEl: HTMLElement | null = null;
 
   constructor(g: Game) { this.g = g; }
 
@@ -39,7 +40,7 @@ export class Photo {
     const g = this.g;
     if (this.on) return;
     this.on = true;
-    this.back = { scene: g.scene, cam: g.camera, paused: g.paused };
+    this.back = { scene: g.scene, cam: g.camera, paused: g.paused, lookOn: g.input.lookOn, enabled: g.input.enabled };
     const c = g.eng.camera, t = g.hero.com;
     const d = c.position.clone().sub(t);
     this.dist = clamp(d.length(), 1.4, 30); this.yaw = Math.atan2(d.x, d.z); this.pitch = Math.asin(clamp(d.y / d.length(), -1, 1)); this.roll = 0; this.fov = c.fov; this.filter = 0; this.rider = true;
@@ -54,10 +55,11 @@ export class Photo {
     if (!this.on || !b) return;
     this.on = false;
     g.scene = b.scene; g.camera = b.cam; g.paused = b.paused;
-    g.input.lookOn = false; g.input.enabled = true; g.input.clear();
+    g.input.lookOn = b.lookOn; g.input.enabled = b.enabled; g.input.clear();
     g.eng.camera.up.set(0, 1, 0);
     g.hero.mesh.group.visible = true;
     g.canvas.style.filter = '';
+    this.vigEl?.remove(); this.vigEl = null;
     this.back = null;
   }
   private cam() {
@@ -84,6 +86,23 @@ export class Photo {
     const m = F.m;
     s.querySelector('feColorMatrix')!.setAttribute('values', [m.slice(0, 3).join(' '), 0, m[3], m.slice(4, 7).join(' '), 0, m[7], m.slice(8, 11).join(' '), 0, m[11], '0 0 0 1 0'].join(' '));
     this.g.canvas.style.filter = this.filter ? 'url(#pf)' : '';
+    if (F.vig > 0 || F.grain > 0) {
+      if (!this.vigEl) {
+        const el = document.createElement('div');
+        el.style.cssText = 'position:fixed;inset:0;pointer-events:none;';
+        const gr = document.createElement('div');
+        const noise = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>';
+        gr.style.cssText = 'position:absolute;inset:0;mix-blend-mode:overlay;';
+        gr.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(noise)}")`;
+        el.append(gr);
+        this.g.canvas.after(el);
+        this.vigEl = el;
+      }
+      this.vigEl.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 35%, rgba(0,0,0,${F.vig.toFixed(2)}) 100%)`;
+      (this.vigEl.firstElementChild as HTMLElement).style.opacity = (F.grain * 3).toFixed(2);
+    } else if (this.vigEl) {
+      this.vigEl.remove(); this.vigEl = null;
+    }
   }
 
   /** Full-size grab with the grade burned in. */
@@ -102,7 +121,7 @@ export class Photo {
       let k = 17;
       for (let j = 0, i = 0; j < H; j++) for (let q = 0; q < W; q++, i += 4) {
         const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255, u = q / W - 0.5, v = j / H - 0.5, vg = 1 - F.vig * Math.min(1, (u * u + v * v) * 2.1);
-        k = (k * 1103515245 + 12345) & 0x7fffffff;
+        k = (Math.imul(k, 1103515245) + 12345) & 0x7fffffff;
         const n = (k / 0x7fffffff - 0.5) * F.grain;
         d[i] = ((m[0] * r + m[1] * gg + m[2] * b + m[3]) * vg + n) * 255;
         d[i + 1] = ((m[4] * r + m[5] * gg + m[6] * b + m[7]) * vg + n) * 255;

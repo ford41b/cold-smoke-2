@@ -53,7 +53,7 @@ export class Rewind implements System {
 
   get on() { return !!this.to; }
   get offered() { return !!this.target; }
-  private get barred() { const g = this.g; return g.locked || !!g.events.con || g.tut.on; }
+  private get barred() { const g = this.g; return g.locked || !!g.events.con || !!g.events.trial || g.tut.on; }
 
   update(dt: number) {
     const g = this.g, m = g.hero.sim;
