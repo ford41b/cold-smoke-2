@@ -157,6 +157,19 @@ export class Engine {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Give up one thing at a time when the phone cannot keep pace. */
+  shed(step: number) {
+    const q = (this.q = { ...this.q });
+    if (step === 1) { q.maxPx *= 0.8; q.treeFar *= 0.8; }
+    if (step === 2) { q.split *= 0.85; this.terrain.setSplit(q.split); q.treeNear *= 0.7; }
+    if (step === 3) { q.maxPx *= 0.8; q.treeMid *= 0.75; }
+    if (step === 4) { q.split = Math.max(0.95, q.split * 0.85); this.terrain.setSplit(q.split); q.treeFar *= 0.75; }
+    if (step === 5) { q.maxPx *= 0.75; this.patchOn = false; }
+    this.forest.retune(q);
+    this.dynScale = 0.9;
+    this.resize();
+  }
+
   /** stream terrain without drawing (loading screen) */
   stream(x: number, y: number, z: number) {
     this.terrain.update(x, y, z);

@@ -78,7 +78,7 @@ export function setLight(hour: number, w: Weather, maxEl: number) {
   U.ambUp.value.set(0.3, 0.42, 0.66).lerp(C(0.66, 0.7, 0.76), oc).lerp(C(0.36, 0.36, 0.52), low * 0.6 * (1 - oc)).multiplyScalar(lerp(1, 0.09, night)).add(C(0.012, 0.018, 0.04).multiplyScalar(night));
   // flat light: ground and sky brightness converge and bumps vanish
   U.ambDown.value.set(0.26, 0.31, 0.42).lerp(C(0.64, 0.68, 0.74), oc * 0.92).multiplyScalar(lerp(1, 0.08, night));
-  U.exposure.value = lerp(1.0, 1.55, night) * lerp(1, 0.93, oc);
+  U.exposure.value = lerp(lerp(lerp(0.56, 1, low), 0.93, oc), 1.55, night);
   U.cloud.value = w.cloud;
   U.fogDen.value = 0.000028 + w.fog * 0.0042 + w.snow * 0.0011;
   U.fogK.value = lerp(0.0011, 0.0002, clamp01(w.fog * 3 + w.snow));

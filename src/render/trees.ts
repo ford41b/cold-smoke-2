@@ -379,6 +379,10 @@ export class Forest {
     this.brushed.clear();
   }
 
+  retune(q: Quality) {
+    this.q = { ...q, mask: this.q.mask, maxFar: this.q.maxFar };
+    this.cx = 1e9;
+  }
   update(x: number, z: number) {
     const lim = 9;
     if (!this.pending && Math.hypot(x - this.cx, z - this.cz) > lim) {

@@ -310,8 +310,8 @@ export class Actor {
     const v = m.speed, e = Math.sign(m.edge) || 1, ea = Math.abs(m.edge);
     const bite = (m.skid * 1.25 + m.carve * 0.55 * smooth(0.25, 0.8, ea) + m.braking * 0.5) * smooth(2, 11, v) * clamp(m.gForce, 0.4, 2);
     const wake = pow * smooth(2, 9, v) * (0.35 + m.sink * 3);
-    const rate = (bite * 210 + wake * 130) * density * this.hq * (1 - s.ice * 0.45);
-    this.emitAcc = Math.min(this.emitAcc + rate * dt, 26);
+    const rate = (bite * 300 + wake * 190) * density * this.hq * (1 - s.ice * 0.45);
+    this.emitAcc = Math.min(this.emitAcc + rate * dt, 34);
     // outward from the turn, or straight down the slide
     f.copy(this.fwd); r.crossVectors(f, this.up);
     const outx = -r.x * e, outz = -r.z * e;
@@ -336,7 +336,7 @@ export class Actor {
       const q = Math.random();
       if (s.slush > 0.4) spray.emit(x, y, z, px * 0.9, py * 0.75, pz * 0.9, 0.5 + q * 0.5, 0.012 + q * 0.02, 0.5, Puff.Slush);
       else if (s.ice > 0.55) spray.emit(x, y, z, px, py * 0.6, pz, 0.35 + q * 0.4, 0.006 + q * 0.009, 0.5, Puff.Chip);
-      else if (q < 0.34 + pow * 0.5) spray.emit(x, y, z, px, py, pz, 0.55 + Math.random() * (0.7 + pow * 0.9), 0.1 + Math.random() * (0.16 + pow * 0.26), lerp(4.2, 2.6, pow), Puff.Powder);
+      else if (q < 0.34 + pow * 0.5) spray.emit(x, y, z, px, py, pz, 0.6 + Math.random() * (0.75 + pow * 0.9), 0.13 + Math.random() * (0.24 + pow * 0.3), lerp(4.2, 2.6, pow), Puff.Powder);
       else spray.emit(x, y, z, px * 1.1, py * 1.1, pz * 1.1, 0.5 + Math.random() * 0.6, 0.007 + Math.random() * 0.014, 0.8, Puff.Grain);
     }
   }

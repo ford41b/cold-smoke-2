@@ -214,6 +214,11 @@ export class World {
   }
 
   /** Smooth baked terrain: uniform cubic B-spline, so curvature never jumps. */
+  trail(id: string): TrailLine {
+    const t = this.trails.find((q) => q.def.id === id);
+    if (!t) throw new Error('no trail ' + id);
+    return t;
+  }
   baseH(x: number, z: number): number {
     const fx = clamp(x / C, 1, N - 3.001);
     const fz = clamp(z / C, 1, N - 3.001);

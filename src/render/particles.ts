@@ -64,11 +64,12 @@ export class Spray {
       r.greaterThan(1).discard();
       const n = TEX.noise.sample(uvv.mul(0.16).add(vec2(vs.mul(7.3), vs.mul(3.1))).add(vec2(0, vt_.mul(0.05))));
       const body = smoothstep(1, 0.1, r.add(n.a.sub(0.5).mul(0.9)).add(n.r.sub(0.5).mul(0.5)));
-      const puff = body.mul(smoothstep(1, 0.75, r)).mul(pow(float(1).sub(vt_), 1.5)).mul(mix(0.42, 0.18, vk.div(4)));
+      const puff = body.mul(smoothstep(1, 0.75, r)).mul(pow(float(1).sub(vt_), 1.5)).mul(mix(0.62, 0.2, vk.div(4)));
       const grain = smoothstep(1, 0.45, r).mul(smoothstep(1, 0.7, vt_)).mul(0.92);
       const a = mix(grain, puff, vsoft).mul(near);
       const thick = mix(float(1), body, vsoft);
-      const shade = U.sunCol.mul(sun).mul(mix(0.42, 0.8, thick.mul(0.5).add(uvv.y.mul(0.22)).add(0.3))).add(U.sunCol.mul(back).mul(sun).mul(0.8)).add(mix(U.ambDown, U.ambUp, 0.75).mul(0.95));
+      const lobe = clamp(n.b.sub(0.5).mul(1.5).add(uvv.y.mul(0.45)).add(0.42), 0, 1);
+      const shade = U.sunCol.mul(sun).mul(mix(float(0.72), mix(float(0.12), float(0.74), lobe), vsoft.mul(thick))).add(U.sunCol.mul(back).mul(sun).mul(0.8)).add(mix(U.ambDown, U.ambUp, 0.75).mul(0.88));
       const col = shade.mul(vec3(0.86, 0.9, 0.96)).mul(mix(vec3(1), vec3(0.72, 0.8, 0.88), abs(vk.sub(3)).lessThan(0.5).select(1, 0)));
       return vec4(display(atmosphere(col, vp)), a);
     })();

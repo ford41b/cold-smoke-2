@@ -58,10 +58,10 @@ export function snowColor(wp: Node, Nv: Node, tx: TerrainTextures, tracks: Track
   const farK = smoothstep(70, 260, dist);
   const N0 = normalize(mix(normalize(Nv), Nm, farK)).toVar();
 
-  const n1 = TEX.noise.sample(wp.xz.mul(1 / 7.3));
-  const n2 = TEX.noise.sample(wp.xz.mul(1 / 46));
+  const n1 = TEX.noise.sample(wp.xz.mul(1 / 7.3)).toVar();
+  const n2 = TEX.noise.sample(wp.xz.mul(1 / 46)).toVar();
   const rockN = tx.rock.sample(wp.xz.mul(1 / 13).add(vec2(wp.y.mul(0.045), wp.y.mul(0.03))));
-  const rockN2 = tx.rock.sample(vec2(wp.x.add(wp.z).mul(1 / 31), wp.y.mul(1 / 24)));
+  const rockN2 = tx.rock.sample(vec2(wp.y.mul(1 / 21).add(n2.b.mul(0.12)), wp.x.add(wp.z.mul(0.7)).mul(1 / 47)));
 
   // ---- rock where snow cannot hold
   const steep = float(1).sub(N0.y);
@@ -76,7 +76,7 @@ export function snowColor(wp: Node, Nv: Node, tx: TerrainTextures, tracks: Track
   const mid = smoothstep(420, 60, dist);
 
   // detail slope, xz
-  let d = n1.rg.sub(0.5).mul(mix(float(0.1), float(0.22), wild)).mul(near)
+  let d = n1.rg.sub(0.5).mul(mix(float(0.14), float(0.3), wild)).mul(near)
     .add(n2.rg.sub(0.5).mul(mix(float(0.1), float(0.34), wild)).mul(mid));
   // chopped-up powder: crossed ruts
   const ruts = TEX.noise.sample(vec2(wp.x.mul(1 / 3.1).add(wp.z.mul(0.13)), wp.z.mul(1 / 17).sub(wp.x.mul(0.05)))).rg.sub(0.5);
