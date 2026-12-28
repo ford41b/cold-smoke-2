@@ -184,7 +184,7 @@ export class Events implements System {
       const sp = RIVALS.find((q) => q.id === id)?.style, fit = kind === 'freeride' ? 'freeride' : kind === 'boardercross' ? 'racing' : 'freestyle';
       const k = clamp01(this.skill(id) + edge + (sp === fit ? 0.06 : sp ? -0.05 : 0));
       let best = 0;
-      for (let i = 0; i < Math.min(2, d.runs); i++) best = Math.max(best, (r() < 0.16 ? 0.45 : 1) * (24 + 66 * k + (r() - 0.5) * 16));
+      for (let i = 0; i < Math.min(2, d.runs); i++) best = Math.max(best, (r() < 0.16 ? 0.45 : 1) * (24 + 62 * k + (r() - 0.5) * 15));
       return { id, name, score: clamp(best, 8, 98.7) };
     });
   }
@@ -194,7 +194,7 @@ export class Events implements System {
     const { kind, week } = this.weekly(), g = this.g, r = mulberry32(g.save.seed + week * 71), E: Entry[] = [];
     for (const [id, name] of [...RIVALS.map((q) => [q.id, q.name]), ...EXTRAS.map((q) => ['x_' + q, q])]) {
       const k = this.skill(id), late = 1 - 0.12 * (1 - g.day.weekday / 6) * r();
-      const v = kind === 'boardercross' ? lerp(104, 74, k) * (2 - late) + r() * 4 : clamp((26 + 66 * k + (r() - 0.4) * 14) * late, 10, 98);
+      const v = kind === 'boardercross' ? lerp(104, 74, k) * (2 - late) + r() * 4 : clamp((25 + 62 * k + (r() - 0.4) * 13) * late, 10, 98);
       E.push({ id, name, score: v });
     }
     const mine = g.save.events[`w${g.day.season}_${week}`];
