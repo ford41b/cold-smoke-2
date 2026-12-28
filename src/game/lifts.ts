@@ -12,13 +12,14 @@ import { clamp, clamp01, damp, lerp, smooth, wrapPi } from '../core/math.ts';
 
 export interface Ride { l: LiftLine; i: number; seat: number; t: number; len: number; s: number; done: boolean; stop: number; stopped: number; last: boolean; tower: number }
 const V = () => new Vector3();
-const m1 = new Matrix4(), m2 = new Matrix4();
+const m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4();
 
 export class Lifts {
   g: Game;
   view: LiftView;
   ride: Ride | null = null;
   look = { yaw: 0, pitch: 0 };
+  private climb = 0;
   private mates: RiderMesh[] = [];
   mateSeat: (number | null)[] = [null, null];
   private q: Folk;
@@ -292,7 +293,12 @@ export class Lifts {
     const p = this.eye.set(k === 'tram' ? 1.1 : lean, k === 'tram' ? 1.72 : 0.83, k === 'tram' ? 2.75 : 0.14 + Math.max(0, -L.pitch) * 0.12).applyMatrix4(base);
     this.shakeT = Math.max(0, this.shakeT - dt * 2.4);
     p.y += Math.sin(this.view.time * 46) * this.shakeT * 0.02 * g.cam.shake;
-    const yaw = k === 'heli' ? -L.yaw * 0.8 : L.yaw + (k === 'tram' ? 0.25 : 0), pit = L.pitch - (k === 'heli' ? 0.28 : 0.1);
+    const yaw = k === 'heli' ? -L.yaw * 0.8 : L.yaw + (k === 'tram' ? 0.5 : 0), pit = L.pitch - (k === 'heli' ? 0.28 : 0.1) + this.climb;
+    // eyes settle along the cable, not level into the hill
+    if (r.l.rope && k !== 'heli') {
+      const R = r.l.rope, q = this.view.carrierAt(r.l, r.i, m3, false).s, A = this.view.sample(R, Math.min(R.up - 2, q + 26)), ax = A.x, ay = A.y, az = A.z, B = this.view.sample(R, Math.max(0, Math.min(R.up - 40, q - 6)));
+      this.climb += (Math.atan2(ay - B.y, Math.hypot(ax - B.x, az - B.z) || 1) * (k === 'tram' ? 0.45 : k === 'gondola' ? 0.62 : 0.88) - this.climb) * (r.t < 0.05 ? 1 : damp(0.9, dt));
+    } else this.climb = 0;
     const f = new Vector3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)).transformDirection(base);
     const up = new Vector3(0, 1, 0).transformDirection(base).lerp(new Vector3(0, 1, 0), 0.55).normalize();
     c.position.copy(p);

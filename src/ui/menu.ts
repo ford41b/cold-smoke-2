@@ -426,6 +426,7 @@ class LiftOverlay {
   private card: HTMLElement | null = null;
   private on = false;
   private hold = 0;
+  private up = 0;
   constructor(g: Game, m: Menu) {
     this.g = g; this.m = m;
     this.markB = btn('Drop a pin', () => { g.scout.mark(); }, 'btn');
@@ -448,7 +449,9 @@ class LiftOverlay {
     const lb = t ? (t.kind === 'line' ? `Spot ${t.name}` : `Mark ${t.name}`) : 'Drop a pin';
     if (this.markB.textContent !== lb) this.markB.textContent = lb;
     this.markB.classList.toggle('gold', !!t);
-    if (this.tick_) { this.hold -= dt; if (this.hold <= 0) { this.drop(); this.card = runTicket(g, this.tick_, () => this.drop()); this.shown = this.tick_; this.tick_ = null; this.el.append(this.card); } }
+    // the ticket has its moment, then the view gets the screen back
+    if (this.card && (this.up += dt) > 16) this.drop();
+    if (this.tick_) { this.hold -= dt; if (this.hold <= 0) { this.up = 0; this.drop(); this.card = runTicket(g, this.tick_, () => this.drop()); this.shown = this.tick_; this.tick_ = null; this.el.append(this.card); } }
   }
 }
 export function runTicket(g: Game, t: Ticket, close: () => void): HTMLElement {
