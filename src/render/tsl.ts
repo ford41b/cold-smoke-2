@@ -6,3 +6,10 @@ import * as THREE_ from 'three/webgpu';
 export const T: any = TSL;
 export const THREE = THREE_;
 export type Node = any;
+
+/** Alpha-tested fragment. NodeMaterial.maskNode is ignored when fragmentNode is set. */
+export const cut = (keep: Node, col: () => Node): Node =>
+  T.Fn(() => {
+    keep.not().discard();
+    return col();
+  })();

@@ -84,9 +84,9 @@ export function aimMask(target: { x: number; y: number; z: number }, half: numbe
   u.value.set(Math.round(a / t) * t, Math.round(b / t) * t, 1 / half, 0);
 }
 
-export const lit = (albedo: Node, N: Node, vis: Node, wrap = 0.15, ao: Node = float(1)): Node => {
+export const lit = (albedo: Node, N: Node, vis: Node, wrap: Node = float(0.15), ao: Node = float(1)): Node => {
   const nl = dot(N, U.sunDir);
-  const diff = clamp(nl.add(wrap).div(1 + wrap), 0, 1);
+  const diff = clamp(nl.add(wrap).div(float(1).add(wrap)), 0, 1);
   const amb = mix(U.ambDown, U.ambUp, N.y.mul(0.5).add(0.5)).mul(ao);
   return albedo.mul(U.sunCol.mul(diff.mul(vis)).add(amb));
 };

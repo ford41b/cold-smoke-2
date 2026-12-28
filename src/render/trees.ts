@@ -1,6 +1,6 @@
 // Forest: near trees are real branch geometry, the rest are impostors baked
 // from that same geometry at start-up.
-import { T, THREE, type Node } from './tsl.ts';
+import { T, THREE, cut, type Node } from './tsl.ts';
 import { TEX, U, aimMask, finish, lit, maskNDC, mat, terrainSun, treeShadow } from './shade.ts';
 import { mulberry32 } from '../core/noise.ts';
 import type { TreeSet } from '../world/chunk.ts';
@@ -8,77 +8,82 @@ import type { Quality } from './engine.ts';
 
 const { attribute, uniform, vec2, vec3, vec4, float, texture, mix, clamp, max, dot, normalize, smoothstep, cameraPosition, varying, sin, cos, fract, length, floor, uv, positionWorld, abs } = T;
 
-type Geo = InstanceType<typeof THREE.BufferGeometry>;
+type Geo = import('three/webgpu').BufferGeometry;
 
-/** Fir bough seen from above. R needle tone, G where snow settles, A cut-out. */
-function boughTexture(): InstanceType<typeof THREE.CanvasTexture> {
-  const S = 256;
+/** Boughs seen from above; evergreen in the top half, bare wood below.
+ *  R needle tone, G how readily snow settles, A cut-out. */
+export function boughTexture(): InstanceType<typeof THREE.CanvasTexture> {
+  const W = 512, H = 256;
   const c = document.createElement('canvas');
-  c.width = S * 2;
-  c.height = S;
-  const g = c.getContext('2d')!;
+  c.width = W;
+  c.height = H * 2;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const r = mulberry32(8);
-  const needle = (x: number, y: number, a: number, l: number, tone: number) => {
-    g.strokeStyle = `rgb(${tone},0,${(r() * 80) | 0})`;
-    g.lineWidth = 1.7;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    g.stroke();
-  };
-  const twig = (x: number, y: number, a: number, len: number) => {
-    const n = Math.floor(len / 2.1);
+  g.lineCap = 'round';
+  const twig = (x: number, y: number, a: number, len: number, w: number) => {
+    // dense body first, then loose needles that break the outline
+    const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+    const body = 34 + r() * 30;
+    g.strokeStyle = `rgb(${body},0,0)`;
+    g.lineWidth = w;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + ex) / 2 + 5, (y + ey) / 2, ex, ey); g.stroke();
+    const n = Math.floor(len / 1.5);
     for (let i = 0; i < n; i++) {
-      const t = i / n, px = x + Math.cos(a) * len * t, py = y + Math.sin(a) * len * t;
-      const l = 11 * (1 - t * 0.55);
-      const tone = 70 + r() * 120;
-      needle(px, py, a + 0.75 + r() * 0.3, l, tone);
-      needle(px, py, a - 0.75 - r() * 0.3, l, tone);
+      const t = i / n, px = x + (ex - x) * t, py = y + (ey - y) * t;
+      const l = (w * 0.62 + 5) * (1 - t * 0.4);
+      for (const s of [-1, 1]) {
+        const q = a + s * (0.7 + r() * 0.45);
+        g.strokeStyle = `rgb(${60 + r() * 150},0,0)`;
+        g.lineWidth = 1.5 + r();
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(q) * l, py + Math.sin(q) * l); g.stroke();
+      }
     }
   };
-  // left tile: evergreen bough
-  for (let i = 0; i < 26; i++) {
-    const t = i / 26, x = 4 + t * 236, spread = Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.86)) * 86 + 10;
-    twig(x, S / 2, 0.85 - t * 0.35, spread * (0.8 + r() * 0.35));
-    twig(x, S / 2, -0.85 + t * 0.35, spread * (0.8 + r() * 0.35));
+  const half = (t: number) => (Math.pow(Math.min(1, t * 3.2), 0.6) * (1 - Math.pow(t, 2.4)) * 0.92 + 0.05) * (H / 2 - 10);
+  for (let i = 0; i < 24; i++) {
+    const t = i / 24, x = 4 + t * 480;
+    for (const s of [-1, 1]) {
+      const a = s * (1.0 - t * 0.55 + (r() - 0.5) * 0.2);
+      twig(x, H / 2, a, (half(t) / Math.abs(Math.sin(a))) * (0.72 + r() * 0.36), 15 - t * 6);
+    }
   }
-  twig(4, S / 2, 0, 246);
-  // right tile: bare branch
-  g.save();
-  g.translate(S, 0);
+  twig(4, H / 2, 0, 492, 13);
+  // bare wood
   const bare = (x: number, y: number, a: number, len: number, w: number, d: number) => {
     const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
-    g.strokeStyle = 'rgb(120,0,60)';
+    g.strokeStyle = 'rgb(120,0,0)';
     g.lineWidth = w;
     g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
-    if (d > 0) for (let k = 0; k < 3; k++) bare(x + (ex - x) * (0.35 + k * 0.3), y + (ey - y) * (0.35 + k * 0.3), a + (r() < 0.5 ? -1 : 1) * (0.4 + r() * 0.5), len * 0.55, w * 0.6, d - 1);
+    if (d > 0) for (let k = 0; k < 4; k++) { const t = 0.25 + k * 0.23; bare(x + (ex - x) * t, y + (ey - y) * t, a + (k & 1 ? -1 : 1) * (0.45 + r() * 0.35), len * 0.46, w * 0.62, d - 1); }
   };
-  bare(4, S / 2, 0, 230, 6, 3);
-  g.restore();
-  const im = g.getImageData(0, 0, S * 2, S);
-  // snow settles in lumps along the bough
-  const blobs: [number, number, number][] = [];
-  for (let i = 0; i < 90; i++) { const t = r(); blobs.push([12 + t * 220, S / 2 + (r() - 0.5) * 150 * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.82)), 9 + r() * 20]); }
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S * 2; x++) {
-      const o = (y * S * 2 + x) * 4;
+  bare(4, H * 1.5, 0, 480, 11, 3);
+  const im = g.getImageData(0, 0, W, H * 2);
+  const blobs: [number, number, number, number][] = [];
+  for (let i = 0; i < 70; i++) {
+    const t = Math.pow(r(), 0.8), y = (r() - 0.5) * 2;
+    blobs.push([14 + t * 480, H / 2 + y * half(t) * 0.86, 12 + r() * 30 * (1 - Math.abs(y) * 0.5), 0.55 + r() * 0.45]);
+  }
+  for (let y = 0; y < H * 2; y++)
+    for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 4;
       let s = 0;
-      if (x < S) for (const [bx, by, br] of blobs) { const d = Math.hypot(x - bx, y - by) / br; if (d < 1) s = Math.max(s, 1 - d * d); }
-      else s = 0.5;
+      if (y < H) {
+        for (const [bx, by, br, bh] of blobs) { const d = Math.hypot((x - bx) * 0.8, y - by) / br; if (d < 1) s = Math.max(s, bh * Math.sqrt(1 - d * d)); }
+      } else s = 0.55;
+      if (y < H && s > 0.72) im.data[o + 3] = Math.max(im.data[o + 3], 255);
+      if (im.data[o + 3] < 60) { im.data[o] = 90; s *= 0.6; }
       im.data[o + 1] = s * 255;
-      // give snow its own soft silhouette
-      if (x < S && s > 0.45) im.data[o + 3] = 255;
-      if (im.data[o + 3] < 40) { im.data[o] = 110; }
+      // stay clear of alpha 0 so the canvas does not drop colour
+      im.data[o + 3] = Math.max(1, im.data[o + 3]);
     }
-  g.putImageData(im, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.NoColorSpace;
-  t.premultiplyAlpha = false;
+  const t = new THREE.DataTexture(new Uint8Array(im.data.buffer), W, H * 2, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = 4;
-  t.flipY = false;
-  return t;
+  t.needsUpdate = true;
+  return t as any;
 }
 
 interface B { P: number[]; N: number[]; T: number[]; I: number[] }
@@ -93,7 +98,7 @@ function card(b: B, base: [number, number, number], dir: number, len: number, wi
       b.P.push(x - cz * w * sd * 0.5, y - Math.abs(sd) * w * 0.14, z + cx * w * sd * 0.5);
       const up = 0.72, l = Math.hypot(cx * 0.6 - cz * sd * 0.35, up, cz * 0.6 + cx * sd * 0.35);
       b.N.push((cx * 0.6 - cz * sd * 0.35) / l, up / l, (cz * 0.6 + cx * sd * 0.35) / l);
-      b.T.push((tile + 0.01 + t * 0.98) / 2, sd < 0 ? 0.02 : 0.98, inner + (1 - inner) * t, 1);
+      b.T.push(0.01 + t * 0.98, (tile + (sd < 0 ? 0.02 : 0.98)) / 2, inner + (1 - inner) * t, 1);
     }
     x += cx * Math.cos(a) * len * 0.5; z += cz * Math.cos(a) * len * 0.5; y += Math.sin(a) * len * 0.5;
     a -= droop;
@@ -114,21 +119,32 @@ function build(kind: number): Geo {
   const b: B = { P: [], N: [], T: [], I: [] };
   const r = mulberry32(40 + kind * 7);
   if (kind <= 1) {
-    trunk(b, 0.016, 0.004, 0.94);
-    const layers = kind ? 12 : 13, R = kind ? 0.215 : 0.16;
+    trunk(b, 0.015, 0.004, 0.94);
+    const layers = kind ? 17 : 19, R = kind ? 0.225 : 0.165;
+    const rad = (t: number) => R * (Math.pow(1 - t, 0.85) * (0.9 + 0.1 * Math.sin(t * 21)) * Math.min(1, 0.72 + t * 3)) + 0.014;
+    // dark heart, so the tree never looks see-through
+    {
+      const v0 = b.P.length / 3, n = 7;
+      for (let j = 0; j < 4; j++) for (let i = 0; i <= n; i++) {
+        const t = j / 3, a = (i / n) * Math.PI * 2, q = rad(t) * 0.5 * (i & 1 ? 1 : 0.8);
+        b.P.push(Math.cos(a) * q, 0.1 + t * 0.78, Math.sin(a) * q);
+        b.N.push(Math.cos(a) * 0.9, 0.3, Math.sin(a) * 0.9);
+        b.T.push(0.5, 0.25, 0.16 + t * 0.2, 2);
+      }
+      for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const v = v0 + j * (n + 1) + i; b.I.push(v, v + n + 1, v + 1, v + 1, v + n + 1, v + n + 2); }
+    }
     let da = 0;
     for (let l = 0; l < layers; l++) {
-      const t = l / (layers - 1), y = 0.1 + Math.pow(t, 0.92) * 0.84;
-      const len = R * Math.pow(1 - t, 0.82) * (l === 0 ? 0.8 : 1) + 0.022;
-      const n = t > 0.85 ? 4 : t > 0.5 ? 5 : 6;
-      da += 0.55;
+      const t = l / (layers - 1), y = 0.085 + Math.pow(t, 0.95) * 0.85;
+      const len = rad(t);
+      const n = t > 0.88 ? 4 : t > 0.6 ? 5 : 6;
+      da += 0.62 + r() * 0.2;
       for (let k = 0; k < n; k++) {
-        const a = da + (k / n) * Math.PI * 2 + (r() - 0.5) * 0.4;
-        card(b, [0, y + (r() - 0.5) * 0.02, 0], a, len * (0.85 + r() * 0.35), len * (0.95 + r() * 0.2), t > 0.8 ? 0.45 : 0.1 - (1 - t) * 0.22, 0.42 + r() * 0.2, 0, 0.32);
+        const a = da + (k / n) * Math.PI * 2 + (r() - 0.5) * 0.5, q = len * (0.8 + r() * 0.42);
+        card(b, [0, y + (r() - 0.5) * 0.03, 0], a, q, q * (0.92 + r() * 0.25), t > 0.85 ? 0.55 : 0.02 - (1 - t) * 0.3 + (r() - 0.5) * 0.2, 0.36 + r() * 0.25, 0, 0.3);
       }
     }
-    card(b, [0, 0.92, 0], 0.3, 0.09, 0.035, 1.5, 0, 0, 0.8);
-    card(b, [0, 0.92, 0], 1.9, 0.09, 0.035, 1.5, 0, 0, 0.8);
+    for (const a of [0.3, 1.9]) card(b, [0, 0.9, 0], a, 0.1, 0.03, 1.52, 0, 0, 0.8);
   } else if (kind === 2) {
     trunk(b, 0.02, 0.006, 0.8);
     for (let k = 0; k < 14; k++) card(b, [0, 0.2 + r() * 0.55, 0], r() * 6.28, 0.07 + r() * 0.1, 0.07, 0.2, 0.3, 1, 0.8);
@@ -150,7 +166,7 @@ class Inst {
   a: InstanceType<typeof THREE.InstancedBufferAttribute>;
   b: InstanceType<typeof THREE.InstancedBufferAttribute>;
   cap: number;
-  constructor(src: Geo, m: InstanceType<typeof THREE.NodeMaterial>, cap: number) {
+  constructor(src: any, m: InstanceType<typeof THREE.NodeMaterial>, cap: number) {
     this.cap = cap;
     this.g = new THREE.InstancedBufferGeometry();
     this.g.setIndex(src.index);
@@ -207,7 +223,7 @@ export class Forest {
   private set: TreeSet | null = null;
   private brushed = new Map<number, number>();
   private post: (m: unknown) => void;
-  snowLoad = uniform(0.75);
+  snowLoad = uniform(0.42);
   count = 0;
 
   constructor(renderer: InstanceType<typeof THREE.WebGPURenderer>, q: Quality, post: (m: unknown) => void) {
@@ -230,12 +246,12 @@ export class Forest {
         const x = pos.x.div(0.5), y = pos.y.mul(2).sub(1);
         const m = new THREE.NodeMaterial();
         (m as any).vertexNode = vec4(x.mul(0.25).add(-0.75 + k * 0.5), y.mul(0.98), pos.z.mul(-0.4).add(0.5), 1);
-        const a = mix(float(1), s.a, tc.w);
-        const snow = mix(float(0.12), s.g, tc.w);
-        (m as any).fragmentNode = vec4(mix(float(0.35), s.r, tc.w), snow, tc.z.mul(n.y.mul(0.3).add(0.7)), 1);
-        (m as any).maskNode = a.greaterThan(0.4);
+        const isCard = float(1).sub(clamp(abs(tc.w.sub(1)), 0, 1));
+        const a = mix(float(1), s.a, isCard);
+        const snow = mix(float(0.05), s.g, isCard);
+        (m as any).fragmentNode = cut(a.greaterThan(0.4), () => vec4(mix(float(0.12), s.r, isCard), snow, tc.z.mul(n.y.mul(0.3).add(0.7)), 1));
         m.side = THREE.DoubleSide;
-        const me = new THREE.Mesh(g, m);
+        const me = new THREE.Mesh(g as any, m);
         me.frustumCulled = false;
         sc.add(me);
       });
@@ -251,12 +267,13 @@ export class Forest {
     const atlas = texture(this.atlas.texture);
 
     // ---- shared look
-    const look = (tone: Node, snowM: Node, inner: Node, N: Node, wp: Node, load: Node, kind: Node, rnd: Node, shade: Node): Node => {
+    const look = (tone: Node, snowM: Node, inner: Node, N: Node, wp: Node, load: Node, kind: Node, rnd: Node, shade: Node, wood: Node = float(0)): Node => {
       const birch = smoothstep(2.5, 2.6, kind), snag = smoothstep(1.5, 1.6, kind).mul(float(1).sub(birch));
       let green = mix(vec3(0.016, 0.034, 0.026), vec3(0.055, 0.092, 0.058), tone);
       green = green.mul(mix(vec3(0.8, 0.95, 1.05), vec3(1.25, 1.08, 0.8), rnd));
-      const base = mix(green, bark(tone, birch), max(birch, snag));
-      const sn = smoothstep(float(1).sub(load.mul(this.snowLoad)), float(1.22).sub(load.mul(this.snowLoad)), snowM.add(N.y.mul(0.18)));
+      const base = mix(green, bark(tone, birch), max(max(birch, snag), wood));
+      const k = float(1).sub(load.mul(this.snowLoad));
+      const sn = smoothstep(k, k.add(0.16), snowM.add(N.y.sub(0.6).mul(0.25)));
       const alb = mix(base, vec3(0.86, 0.9, 0.95), sn.mul(0.95));
       return lit(alb, N, terrainSun(wp).mul(shade), 0.45, inner.mul(0.85).add(0.15));
     };
@@ -281,15 +298,16 @@ export class Forest {
       const N = normalize(varying(vec3(n0.x.mul(c).sub(n0.z.mul(s)), n0.y, n0.x.mul(s).add(n0.z.mul(c)))));
       const tx = bough.sample(tc.xy);
       const wp = positionWorld;
-      const tone = mix(TEX.noise.sample(vec2(wp.y.mul(0.31), B.x)).a, tx.r, tc.w);
+      const isCard = float(1).sub(clamp(abs(tc.w.sub(1)), 0, 1)), isTrunk = float(1).sub(clamp(tc.w, 0, 1));
+      const tone = mix(TEX.noise.sample(vec2(wp.x.add(wp.z).mul(1.7), wp.y.mul(0.9))).a.mul(0.45), tx.r, isCard);
+      const thr = mix(0.5, 0.2, clamp(length(wp.sub(cameraPosition)).div(45), 0, 1));
       const m = mat(null, { side: THREE.DoubleSide });
       (m as any).positionNode = world();
-      (m as any).maskNode = mix(float(1), tx.a, tc.w).greaterThan(0.42);
       const near = float(1).sub(treeShadow(wp).mul(0.55));
-      (m as any).fragmentNode = finish(look(tone, mix(float(0.0), tx.g, tc.w), tc.z, N, wp, B.z, B.y, B.w, near), wp);
+      (m as any).fragmentNode = cut(mix(float(1), tx.a, isCard).greaterThan(thr), () => finish(look(tone, mix(float(0.05), tx.g, isCard), tc.z, N, wp, B.z, B.y, B.w, near, isTrunk), wp));
       return m;
     };
-    const caps = [420, 420, 90, 200];
+    const caps = [260, 260, 60, 120];
     geos.forEach((g, k) => { const i = new Inst(g, nearMat(), caps[k]); this.near.push(i); this.group.add(i.mesh); });
 
     // ---- impostors. `cross` = two fixed quads, otherwise one that faces the camera
@@ -318,10 +336,9 @@ export class Forest {
       const m = mat(null, { side: THREE.DoubleSide });
       const wp = positionWorld;
       (m as any).positionNode = wpos;
-      (m as any).maskNode = s.a.greaterThan(cross ? 0.36 : 0.3);
       const alpha = max(s.a, 0.3);
       const low = smoothstep(0, 0.35, u.y).mul(0.45).add(0.55);
-      (m as any).fragmentNode = finish(look(s.r.div(alpha), s.g.div(alpha), s.b.div(alpha).mul(low), N, wp, B.z, B.y, B.w, float(1)), wp);
+      (m as any).fragmentNode = cut(s.a.greaterThan(cross ? 0.36 : 0.3), () => finish(look(s.r.div(alpha), s.g.div(alpha), s.b.div(alpha).mul(low), N, wp, B.z, B.y, B.w, float(1)), wp));
       return m;
     };
     this.mid = new Inst(quad(true), impostor(true), 9000);
