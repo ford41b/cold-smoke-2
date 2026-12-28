@@ -273,9 +273,12 @@ export class LiftView {
       const people = D < 420 && busy > 0.02;
       if (l.folk) { l.folk.begin(); l.folkSki!.begin(); }
       if (l.chairs.visible) {
+        let n = 0;
         for (let i = 0; i < l.count; i++) {
           const c = this.carrierAt(l, i, this.m, D < 300);
-          l.chairs.setMatrixAt(i, this.m);
+          // past here a chair is smaller than a pixel
+          if (l.def.kind !== 'tram' && (this.m.elements[12] - cam.x) ** 2 + (this.m.elements[14] - cam.z) ** 2 > 900 * 900) continue;
+          l.chairs.setMatrixAt(n++, this.m);
           if (!people || !l.folk || !c.up || (skip && skip.id === l.def.id && skip.i === i)) continue;
           const g = l.gear!, e = this.m.elements;
           if ((e[12] - cam.x) ** 2 + (e[14] - cam.z) ** 2 > 380 * 380) continue;
@@ -290,6 +293,7 @@ export class LiftView {
             f.put(this.q);
           }
         }
+        l.chairs.count = n;
         l.chairs.instanceMatrix.needsUpdate = true;
       }
       if (l.folk) { l.folk.end(); l.folkSki!.end(); }

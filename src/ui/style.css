@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #hud .tl { position: absolute; left: var(--pl); top: var(--pt); display: flex; align-items: flex-start; gap: .55rem; max-width: 40vw; }
 #hud .tr { position: absolute; right: var(--pr); top: var(--pt); text-align: right; }
 .pausebtn { width: 46px; height: 46px; display: grid; place-items: center; }
-.trail { display: flex; align-items: center; gap: .5rem; padding: 0 .9rem 0 .7rem; min-height: 46px; box-sizing: border-box; }
+.trail { display: flex; align-items: center; gap: .5rem; padding: .3rem .9rem .3rem .7rem; min-height: 46px; box-sizing: border-box; }
 .trail b { font: 700 1.25rem/1 'Sign', sans-serif; display: block; white-space: nowrap; }
 .trail small { font: 400 .82rem/1.15 'Text', sans-serif; color: var(--on-2); display: block; white-space: nowrap; }
 .score { padding: .42rem .8rem .5rem; min-width: 9.2rem; }

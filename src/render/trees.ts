@@ -88,22 +88,22 @@ export function boughTexture(): InstanceType<typeof THREE.CanvasTexture> {
 
 interface B { P: number[]; N: number[]; T: number[]; I: number[] }
 function card(b: B, base: [number, number, number], dir: number, len: number, wid: number, pitch: number, droop: number, tile: number, inner: number) {
-  // two-segment bough: leaves the trunk, then sags
-  const cx = Math.cos(dir), cz = Math.sin(dir), v0 = b.P.length / 3;
+  // a bough is a little roof: it leaves the trunk, sags along its length, and its branchlets hang to both sides
+  const cx = Math.cos(dir), cz = Math.sin(dir), v0 = b.P.length / 3, hang = tile ? 0.14 : 0.42;
   let x = base[0], y = base[1], z = base[2], a = pitch;
   for (let s = 0; s <= 2; s++) {
     const t = s / 2;
     const w = wid * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)));
-    for (const sd of [-1, 1]) {
-      b.P.push(x - cz * w * sd * 0.5, y - Math.abs(sd) * w * 0.14, z + cx * w * sd * 0.5);
-      const up = 0.72, l = Math.hypot(cx * 0.6 - cz * sd * 0.35, up, cz * 0.6 + cx * sd * 0.35);
-      b.N.push((cx * 0.6 - cz * sd * 0.35) / l, up / l, (cz * 0.6 + cx * sd * 0.35) / l);
-      b.T.push(0.01 + t * 0.98, (tile + (sd < 0 ? 0.02 : 0.98)) / 2, inner + (1 - inner) * t, 1);
+    for (const sd of [-1, 0, 1]) {
+      b.P.push(x - cz * w * sd * 0.5, y - Math.abs(sd) * w * hang * (0.7 + 0.6 * t), z + cx * w * sd * 0.5);
+      const up = sd ? 0.55 : 0.85, o = sd * 0.6, l = Math.hypot(cx * 0.5 - cz * o, up, cz * 0.5 + cx * o);
+      b.N.push((cx * 0.5 - cz * o) / l, up / l, (cz * 0.5 + cx * o) / l);
+      b.T.push(0.01 + t * 0.98, (tile + 0.5 + sd * 0.48) / 2, inner + (1 - inner) * t, 1);
     }
     x += cx * Math.cos(a) * len * 0.5; z += cz * Math.cos(a) * len * 0.5; y += Math.sin(a) * len * 0.5;
     a -= droop;
   }
-  b.I.push(v0, v0 + 1, v0 + 2, v0 + 2, v0 + 1, v0 + 3, v0 + 2, v0 + 3, v0 + 4, v0 + 4, v0 + 3, v0 + 5);
+  for (let s = 0; s < 2; s++) for (let i = 0; i < 2; i++) { const v = v0 + s * 3 + i; b.I.push(v, v + 1, v + 3, v + 3, v + 1, v + 4); }
 }
 function trunk(b: B, r0: number, r1: number, h: number, sides = 6) {
   const v0 = b.P.length / 3;
@@ -120,16 +120,16 @@ function build(kind: number): Geo {
   const r = mulberry32(40 + kind * 7);
   if (kind <= 1) {
     trunk(b, 0.015, 0.004, 0.94);
-    const layers = kind ? 17 : 19, R = kind ? 0.225 : 0.165;
-    const rad = (t: number) => R * (Math.pow(1 - t, 0.85) * (0.9 + 0.1 * Math.sin(t * 21)) * Math.min(1, 0.72 + t * 3)) + 0.014;
+    const layers = kind ? 19 : 22, R = kind ? 0.225 : 0.165;
+    const rad = (t: number) => R * (Math.pow(1 - t, 0.74) * (0.9 + 0.1 * Math.sin(t * 21)) * Math.min(1, 0.72 + t * 3)) + 0.018;
     // dark heart, so the tree never looks see-through
     {
       const v0 = b.P.length / 3, n = 7;
       for (let j = 0; j < 4; j++) for (let i = 0; i <= n; i++) {
-        const t = j / 3, a = (i / n) * Math.PI * 2, q = rad(t) * 0.5 * (i & 1 ? 1 : 0.8);
+        const t = j / 3, a = (i / n) * Math.PI * 2, q = rad(t) * 0.26 * (i & 1 ? 1 : 0.8);
         b.P.push(Math.cos(a) * q, 0.1 + t * 0.78, Math.sin(a) * q);
         b.N.push(Math.cos(a) * 0.9, 0.3, Math.sin(a) * 0.9);
-        b.T.push(0.5, 0.25, 0.16 + t * 0.2, 2);
+        b.T.push((i / n) * 1.5, t * 2.6, 0.12 + t * 0.2, 2);
       }
       for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const v = v0 + j * (n + 1) + i; b.I.push(v, v + n + 1, v + 1, v + 1, v + n + 1, v + n + 2); }
     }
@@ -137,7 +137,7 @@ function build(kind: number): Geo {
     for (let l = 0; l < layers; l++) {
       const t = l / (layers - 1), y = 0.085 + Math.pow(t, 0.95) * 0.85;
       const len = rad(t);
-      const n = t > 0.88 ? 4 : t > 0.6 ? 5 : 6;
+      const n = t > 0.6 ? 5 : t > 0.3 ? 6 : 7;
       da += 0.62 + r() * 0.2;
       for (let k = 0; k < n; k++) {
         const a = da + (k / n) * Math.PI * 2 + (r() - 0.5) * 0.5, q = len * (0.8 + r() * 0.42);
@@ -159,6 +159,9 @@ function build(kind: number): Geo {
   g.setIndex(b.I);
   return g;
 }
+
+/** the inner mass is ragged, not a smooth cone */
+const heartCut = (tc: Node): Node => mix(float(1), smoothstep(0.38, 0.52, TEX.noise.sample(tc.xy).a), clamp(tc.w.sub(1), 0, 1));
 
 class Inst {
   mesh: InstanceType<typeof THREE.Mesh>;
@@ -247,7 +250,7 @@ export class Forest {
         const m = new THREE.NodeMaterial();
         (m as any).vertexNode = vec4(x.mul(0.25).add(-0.75 + k * 0.5), y.mul(0.98), pos.z.mul(-0.4).add(0.5), 1);
         const isCard = float(1).sub(clamp(abs(tc.w.sub(1)), 0, 1));
-        const a = mix(float(1), s.a, isCard);
+        const a = mix(heartCut(tc), s.a, isCard);
         const snow = mix(float(0.05), s.g, isCard);
         (m as any).fragmentNode = cut(a.greaterThan(0.4), () => vec4(mix(float(0.12), s.r, isCard), snow, tc.z.mul(n.y.mul(0.3).add(0.7)), 1));
         m.side = THREE.DoubleSide;
@@ -269,7 +272,7 @@ export class Forest {
     // ---- shared look
     const look = (tone: Node, snowM: Node, inner: Node, N: Node, wp: Node, load: Node, kind: Node, rnd: Node, shade: Node, wood: Node = float(0)): Node => {
       const birch = smoothstep(2.5, 2.6, kind), snag = smoothstep(1.5, 1.6, kind).mul(float(1).sub(birch));
-      let green = mix(vec3(0.016, 0.034, 0.026), vec3(0.055, 0.092, 0.058), tone);
+      let green = mix(vec3(0.018, 0.037, 0.027), vec3(0.075, 0.122, 0.07), tone);
       green = green.mul(mix(vec3(0.8, 0.95, 1.05), vec3(1.25, 1.08, 0.8), rnd));
       const base = mix(green, bark(tone, birch), max(max(birch, snag), wood));
       const k = float(1).sub(load.mul(this.snowLoad));
@@ -304,7 +307,7 @@ export class Forest {
       const m = mat(null, { side: THREE.DoubleSide });
       (m as any).positionNode = world();
       const near = float(1).sub(treeShadow(wp).mul(0.55));
-      (m as any).fragmentNode = cut(mix(float(1), tx.a, isCard).greaterThan(thr), () => finish(look(tone, mix(float(0.05), tx.g, isCard), tc.z, N, wp, B.z, B.y, B.w, near, isTrunk), wp));
+      (m as any).fragmentNode = cut(mix(heartCut(tc), tx.a, isCard).greaterThan(thr), () => finish(look(tone, mix(float(0.05), tx.g, isCard), tc.z, N, wp, B.z, B.y, B.w, near, isTrunk), wp));
       return m;
     };
     const caps = [260, 260, 60, 120];
