@@ -1,7 +1,7 @@
 // What you see while riding. Everything lives on small painted plates because
 // the background is snow; nothing sits where the thumbs work.
 import { Vector3 } from 'three/webgpu';
-import { btn, div, fmt, h, icon, mark, mmss, svg } from './dom.ts';
+import { btn, distFmt, div, fmt, h, icon, mark, mmss, svg } from './dom.ts';
 import type { Judged } from '../game/tricks.ts';
 import { grabName } from '../game/tricks.ts';
 import type { Game } from '../game/game.ts';
@@ -112,7 +112,8 @@ export class Hud {
   say(who: string, text: string, sec = 0) {
     if (!this.g.save.settings.subtitles && who && !this.g.tut.on) return;
     this.sub.hidden = false;
-    this.sub.replaceChildren(who ? h('b', null, who) : '', text);
+    if (who) this.sub.replaceChildren(h('b', null, who), ' ', text);
+    else this.sub.replaceChildren(text);
     this.subT = sec || 1.6 + text.length * 0.055;
   }
   hush() { this.subT = 0; this.sub.hidden = true; }
@@ -148,7 +149,7 @@ export class Hud {
     this.ptr.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
     this.ptr.classList.toggle('off', off);
     this.ptr.style.setProperty('--rot', off ? `${(Math.atan2(y - H / 2, x - W / 2) * 180) / Math.PI - 90}deg` : '0deg');
-    set(this.ptr.lastElementChild as HTMLElement, label || `${Math.round(dist)} m`);
+    set(this.ptr.lastElementChild as HTMLElement, label || distFmt(dist, this.g.save.settings.units));
   }
   // ---- control hints: a thumb showing the move, until you have made it
   private hintEl: HTMLElement | null = null;
@@ -172,6 +173,7 @@ export class Hud {
     setTimeout(() => { swap(); setTimeout(() => { v.style.opacity = '0'; }, 60); }, ms + 20);
   }
   quiet(v: boolean) { this.el.classList.toggle('quiet', v); }
+  dash(v: boolean) { this.el.classList.toggle('nodash', !v); }
   visible(v: boolean) { this.el.hidden = !v; }
 
   private meter = div('meter num');
@@ -220,12 +222,13 @@ export class Hud {
         const d = t.trail.def;
         if (this.tName.textContent !== d.name) { this.tName.textContent = d.name; this.tMark.replaceChildren(mark(d.rating)); }
         const s = m.surf;
-        set(this.tSub, `${snowWord(s.kind, s.powder)}, ${Math.max(0, Math.round((t.trail.len - t.s) / 10) * 10)} m to go`);
+        const left = Math.max(0, t.trail.len - t.s);
+        set(this.tSub, `${snowWord(s.kind, s.powder)}, ${S.units === 'imperial' ? `${fmt(Math.round((left * 3.28084) / 10) * 10)} ft` : `${Math.round(left / 10) * 10} m`} to go`);
       } else {
         const gl = g.gladeAt(p.x, p.z);
         set(this.tName, gl ?? 'Off piste');
         this.tMark.replaceChildren();
-        set(this.tSub, `${snowWord(m.surf.kind, m.surf.powder)}, ${Math.round(p.y)} m`);
+        set(this.tSub, `${snowWord(m.surf.kind, m.surf.powder)}, ${distFmt(p.y, S.units)}`);
       }
     }
     // airborne readout

@@ -28,7 +28,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
       pick('Camera', { chase: 'Always right behind you.', filmer: 'Riding alongside.', helmet: 'Through your goggles.' }[S.camera], [['Behind', 'chase'], ['Filmer', 'filmer'], ['Helmet', 'helmet']], () => S.camera, (v) => { S.camera = v; }),
       pick('Units', '', [['km/h', 'metric'], ['mph', 'imperial']], () => S.units, (v) => { S.units = v; }),
       sw('Show the dashboard', 'Speed, score and Flow while riding.', () => S.hud, (v) => { S.hud = v; }),
-      row('Lesson', 'Two minutes with Marnie on Cub Meadow.', btn('Ride it again', () => m.ride(() => g.tut.start()), 'btn small', { disabled: g.locked })),
+      row('Lesson', 'Two minutes with Marnie on Cub Meadow.', btn('Ride it again', () => m.ride(() => g.tut.start()), 'btn small', { disabled: g.locked || !!g.events.trial })),
     ],
     () => [
       range('Thumb sensitivity', 'Higher means a shorter push for full edge.', 0.6, 1.8, 0.05, () => I.sens, (v) => { I.sens = v; }),
@@ -41,7 +41,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
       sw('Label the grab corners', 'Shown while you are in the air.', () => I.hints, (v) => { I.hints = v; }),
       ...['Top left', 'Bottom left', 'Top right', 'Bottom right'].map((n, i) => row(`${n} corner`, '', seg([1, 2, 3, 4].map((k) => [grabName(k, false, false), I.corners[i] === k]), (k) => { const j = I.corners.indexOf(k + 1); if (j >= 0) I.corners[j] = I.corners[i]; I.corners[i] = k + 1; done(); draw(); }))),
       h('h3', null, 'Keyboard and gamepad'),
-      ...(Object.keys(ACTION_NAMES) as Action[]).map((a) => row(ACTION_NAMES[a], '', div('row', btn(listening?.a === a && !listening.pad ? 'Press a key' : I.keys[a].map(keyName).join(' or ') || 'None', () => listen(a, false), 'btn small'), btn(listening?.a === a && listening.pad ? 'Press a button' : I.pad[a] !== undefined ? `Button ${I.pad[a]}` : 'Stick', () => listen(a, true), 'btn small', { 'aria-label': `Gamepad button for ${ACTION_NAMES[a]}` })))),
+      ...(Object.keys(ACTION_NAMES) as Action[]).map((a) => row(ACTION_NAMES[a], '', div('row', btn(listening?.a === a && !listening.pad ? 'Press a key' : I.keys[a].map(keyName).join(' or ') || 'None', () => listen(a, false), 'btn small'), a in DEFAULT_PAD ? btn(listening?.a === a && listening.pad ? 'Press a button (Esc cancels)' : I.pad[a] !== undefined ? `Button ${I.pad[a]}` : 'None', () => listen(a, true), 'btn small', { 'aria-label': `Gamepad button for ${ACTION_NAMES[a]}` }) : h('span', { class: 'mut' }, 'Stick')))),
       btn('Reset controls', () => { I.keys = structuredClone(DEFAULT_KEYS); I.pad = { ...DEFAULT_PAD }; I.corners = [1, 2, 3, 4]; I.sens = 1; I.swap = false; done(); draw(); }, 'btn small'),
     ],
     () => [
@@ -58,7 +58,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
     ],
     () => [
       pick('Quality', g.save.settings.quality === 'auto' ? 'Auto watches frame time and adjusts resolution, shadows, snow and distance.' : 'Takes full effect the next time you open the game.', [['Auto', 'auto'], ['Low', 'low'], ['Medium', 'medium'], ['High', 'high'], ['Ultra', 'ultra']], () => S.quality, (v) => { S.quality = v; }),
-      pick('Frame rate', g.steady && S.quality === 'auto' && S.fps === 60 ? 'This phone settled on an even 30. Tap 60 to let it try again.' : '30 runs cooler and saves battery.', [['60', 60], ['30', 30]], () => (g.goal > 20 ? 30 : 60), (v) => { S.fps = v; g.steady = false; g.shed = 0; try { localStorage.removeItem('coldsmoke.steady'); } catch { /* private mode */ } }),
+      pick('Frame rate', g.steady && S.quality === 'auto' && S.fps === 60 ? 'This phone settled on an even 30. Tap 60 to let it try again.' : '30 runs cooler and saves battery.', [['60', 60], ['30', 30]], () => (g.goal > 20 ? 30 : 60), (v) => { S.fps = v; g.steady = false; g.restoreQuality(); try { localStorage.removeItem('coldsmoke.steady'); } catch { /* private mode */ } }),
       sw('Show frame rate', 'A live readout while you ride: frames per second, slowest frame and the quality in use.', () => S.meter, (v) => { S.meter = v; }),
       row('Right now', '', h('b', { class: 'num val' }, `${Math.round(1000 / Math.max(1, g.avgMs))} fps, ${g.eng.isWebGPU ? 'WebGPU' : 'WebGL 2'}, ${g.canvas.width} x ${g.canvas.height}`)),
     ],
@@ -69,13 +69,15 @@ export const settingsScreen: Maker = (m, first?: number) => {
         row('Rider name', g.save.name, btn('Change', () => m.open('name'), 'btn small')),
         row('Back up', 'Your progress lives on this device only. Save a copy somewhere safe.', btn('Export save', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(g.save)], { type: 'application/json' })); a.download = `cold-smoke-day-${g.save.day}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }, 'btn small')),
         row('Restore', 'Replaces everything here.', div('', file, btn('Import save', () => file.click(), 'btn small'))),
-        row('Start over', 'Deletes progress, clips and ghosts on this device.', btn('Erase everything', (e) => { const b = e.currentTarget as HTMLButtonElement; if (b.dataset.sure) { g.replay.wipe(); wipeSave(); for (const k of Object.keys(localStorage)) if (k.startsWith('coldsmoke')) localStorage.removeItem(k); (window as any).noPersist = true; location.reload(); } else { b.dataset.sure = '1'; b.textContent = 'Tap again to erase'; setTimeout(() => { b.textContent = 'Erase everything'; delete b.dataset.sure; }, 4000); } }, 'btn small')),
+        row('Start over', 'Deletes progress, clips and ghosts on this device.', btn('Erase everything', (e) => { const b = e.currentTarget as HTMLButtonElement; if (b.dataset.sure) { b.disabled = true; (window as any).noPersist = true; wipeSave(); for (const k of Object.keys(localStorage)) if (k.startsWith('coldsmoke')) localStorage.removeItem(k); void g.replay.wipe().finally(() => location.reload()); } else { b.dataset.sure = '1'; b.textContent = 'Tap again to erase'; setTimeout(() => { b.textContent = 'Erase everything'; delete b.dataset.sure; }, 4000); } }, 'btn small')),
       ];
     },
   ];
-  const listen = (a: Action, pad: boolean) => { listening = { a, pad }; draw(); };
+  const setListen = (v: { a: Action; pad: boolean } | null) => { listening = v; g.input.padMute = !!v?.pad; };
+  const listen = (a: Action, pad: boolean) => { setListen(listening?.a === a && listening.pad === pad ? null : { a, pad }); draw(); };
   const onKey = (e: KeyboardEvent) => {
-    if (!listening || listening.pad) return;
+    if (!listening) return;
+    if (listening.pad) { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setListen(null); draw(); } return; }
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.code !== 'Escape' || listening.a === 'pause') { for (const k of Object.keys(I.keys) as Action[]) if (k !== listening.a) I.keys[k] = I.keys[k].filter((c) => c !== e.code); I.keys[listening.a] = [e.code]; done(); }
     listening = null; draw();
@@ -85,7 +87,7 @@ export const settingsScreen: Maker = (m, first?: number) => {
   let drawn = at;
   draw();
   const el = div('screen solid', m.head('Settings'), tabs, body);
-  return { el, close: () => window.removeEventListener('keydown', onKey, true), tick: () => { if (listening?.pad) { const p = navigator.getGamepads?.()[0], i = p?.buttons.findIndex((b) => b.pressed) ?? -1; if (i >= 0) { I.pad[listening.a] = i; listening = null; done(); draw(); } } } };
+  return { el, back: () => { if (listening) { setListen(null); draw(); } else m.pop(); }, close: () => { g.input.padMute = false; window.removeEventListener('keydown', onKey, true); }, tick: () => { if (listening?.pad) { const p = g.input.pad(), i = p?.buttons.findIndex((b) => b.pressed) ?? -1; if (i >= 0) { for (const k of Object.keys(I.pad) as Action[]) if (k !== listening.a && I.pad[k] === i) delete I.pad[k]; I.pad[listening.a] = i; setListen(null); done(); draw(); } } } };
 };
 export function applyLook(s: { text: number; colorblind: boolean }) {
   document.documentElement.style.setProperty('--text', String(s.text));

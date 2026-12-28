@@ -4,14 +4,16 @@ import { Menu } from './ui/menu.ts';
 import { paintMap } from './ui/map.ts';
 import { applyLook } from './ui/settings.ts';
 import { decodeGhost } from './game/ghosts.ts';
+import { LINES } from './game/content.ts';
 
 const q = new URLSearchParams(location.search), $ = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = $('view') as HTMLCanvasElement, ui = { touch: $('touch'), hud: $('hud'), menu: $('menu') };
 
 /** First guess at a tier; frame times correct it from there. */
 function tier(saved: string): Quality['name'] {
-  if (saved !== 'auto') return saved as Quality['name'];
-  const learned = localStorage.getItem('coldsmoke.tier') as Quality['name'] | null;
+  if (saved !== 'auto' && saved in QUALITY) return saved as Quality['name'];
+  let learned: Quality['name'] | null = null;
+  try { learned = localStorage.getItem('coldsmoke.tier') as Quality['name'] | null; } catch { /* private mode */ }
   if (learned && learned in QUALITY) return learned;
   const n = navigator as any, cores = n.hardwareConcurrency ?? 4, mem = n.deviceMemory ?? 6, phone = matchMedia('(pointer: coarse)').matches;
   if (mem <= 3 || cores <= 4 && phone && mem <= 4) return 'low';
@@ -48,7 +50,9 @@ async function boot() {
   const S = g.save.settings;
   applyLook(S);
   (window as any).applyLook = applyLook;
-  await g.boot(QUALITY[(q.get('q') as 'high') || tier(S.quality)], q.has('gl'), show);
+  const qTier = q.get('q');
+  const picked: Quality['name'] = qTier && qTier in QUALITY ? (qTier as Quality['name']) : tier(S.quality);
+  await g.boot(QUALITY[picked], q.has('gl'), show);
   const menu = new Menu(g, ui.menu);
   (window as any).menu = menu;
   if (q.has('ride')) { g.scene = 'ride'; }
@@ -59,20 +63,24 @@ async function boot() {
   g.tick(1 / 60);
   await new Promise((r) => requestAnimationFrame(() => r(0)));
   g.start();
-  if (!q.has('ride')) menu.open('hub');
+  if (!q.has('ride')) menu.open(g.save.hour >= 19 ? 'dayend' : 'hub');
   const b = $('boot');
   b.classList.add('gone');
   setTimeout(() => b.remove(), 500);
   (window as any).ready = true;
 
   // sound, full screen and landscape need a finger on the glass first
-  let kept = false;
+  let kept = false, askedFs = false, askedTilt = false;
   const wake = () => {
     g.snd.start();
     if (!g.music.playing) g.music.play(Math.floor(g.save.day + g.save.seed) % 6);
     if (!kept) { kept = true; navigator.storage?.persist?.().catch(() => {}); } // ask the browser not to clear the save when space runs low
-    const el = document.documentElement as any, phone = matchMedia('(pointer: coarse)').matches, app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-    if (phone && !app && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
+    if (!askedTilt && g.save.settings.input.tilt) { askedTilt = true; g.input.askTilt(); }
+    if (!askedFs) {
+      askedFs = true;
+      const el = document.documentElement as any, phone = matchMedia('(pointer: coarse)').matches, app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+      if (phone && !app && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
+    }
   };
   for (const e of ['pointerup', 'keydown'] as const) window.addEventListener(e, wake, { once: e === 'keydown', capture: true });
 
@@ -91,7 +99,7 @@ async function boot() {
   idle(more);
 
   const hash = location.hash.match(/^#r=(.+)$/);
-  if (hash) { history.replaceState(null, '', location.pathname + location.search); const d = await decodeGhost(hash[1]); if (d && (g.world.trails.some((t) => t.def.id === d.id) || /^[a-z]+$/.test(d.id))) menu.open('race', d); }
+  if (hash) { history.replaceState(null, '', location.pathname + location.search); const d = await decodeGhost(hash[1]); if (d && (g.world.trails.some((t) => t.def.id === d.id) || LINES.some((l) => l.id === d.id))) menu.open('race', d); }
   if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js').catch(() => {});
   setInterval(() => { if (!document.hidden && g.scene !== 'boot') g.persist(); }, 20000);
 }

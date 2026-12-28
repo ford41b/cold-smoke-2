@@ -1,6 +1,6 @@
 // The screens. One stack, painted over the live mountain.
 import type { Game } from '../game/game.ts';
-import { btn, div, fmt, h, icon, mark, mmss } from './dom.ts';
+import { btn, distFmt, div, fmt, h, icon, mark, mmss, windFmt } from './dom.ts';
 import { DANGER, OPEN, SEASON_DAYS, WEEKDAYS, clockText, makeDay } from '../game/day.ts';
 import { DISC, ord, type Result } from '../game/events.ts';
 import type { Ticket } from '../game/progress.ts';
@@ -28,14 +28,17 @@ export class Menu {
   private overlay: LiftOverlay;
   /** hero on show in the locker */
   showcase = false;
+  private resT = 0;
+  private clearRes() { if (this.resT) { clearTimeout(this.resT); this.resT = 0; } }
 
   constructor(g: Game, el: HTMLElement) {
     this.g = g;
     this.el = el;
     this.made = { hub, pause: pauseScreen, map: mapScreen, locker: lockerScreen, events: eventsScreen, career: careerScreen, clips: clipsScreen, settings: settingsScreen, result: resultScreen, dayend: dayEnd, photo: photoScreen, race: raceInvite, assist: assistScreen, name: nameScreen, part: careerPart, sponsor: sponsorScreen };
     this.overlay = new LiftOverlay(g, this);
-    g.events.onResult = (r) => { g.slow(0.01, 1); setTimeout(() => this.open('result', r), g.manual ? 0 : 900); };
+    g.events.onResult = (r) => { g.slow(0.01, 1); this.clearRes(); this.resT = window.setTimeout(() => { this.resT = 0; if (g.scene === 'ride') this.open('result', r); }, g.manual ? 0 : 900); };
     g.hooks.action.push((a) => {
+      if (a === 'use' && this.stack.length) return true;
       if (a === 'pause') { if (this.stack.length) this.back(); else if (g.scene === 'ride' || g.scene === 'lift') this.open('pause'); return true; }
       if (a === 'photo' && !this.stack.length && (g.scene === 'ride' || g.scene === 'lift') && !g.hero.ragOn) { this.open('photo'); return true; }
     });
@@ -80,7 +83,8 @@ export class Menu {
   private resume() {
     const g = this.g;
     g.paused = false;
-    g.hud.visible(g.save.settings.hud);
+    g.hud.visible(true);
+    g.hud.dash(g.save.settings.hud);
     if (g.scene === 'ride') g.input.enabled = true;
     g.input.clear();
     this.under = null;
@@ -88,6 +92,7 @@ export class Menu {
   /** Leave every screen and be on snow. */
   ride(then: () => void) {
     const g = this.g;
+    this.clearRes();
     g.fade(() => {
       while (this.stack.length) { const s = this.stack.pop()!; s.close?.(); s.el.remove(); }
       if (g.lifts.ride) g.lifts.abandon();
@@ -103,9 +108,11 @@ export class Menu {
   /** Back to the front door. */
   hub() {
     const g = this.g;
+    this.clearRes();
     g.fade(() => {
       while (this.stack.length) { const s = this.stack.pop()!; s.close?.(); s.el.remove(); }
       if (g.lifts.ride) g.lifts.abandon();
+      g.tut.cancel();
       g.events.cancel();
       g.prog.finishRun();
       g.paused = false;
@@ -116,14 +123,19 @@ export class Menu {
   }
   toHub() {
     const g = this.g;
+    this.clearRes();
+    g.tut.cancel();
     g.scene = 'hub'; g.seated = false;
     g.hero.seat = null; g.hero.puppet = null;
-    g.prompt('lift', null); g.prompt('day', null); g.prompt('duel', null);
+    g.input.enabled = false; g.input.lookOn = false; g.input.clear();
+    g.prompt('lift', null); g.prompt('day', null); g.prompt('duel', null); g.prompt('walk', null); g.prompt('go', null);
     const v = stand(g);
     g.hero.place(v.x, v.z, v.yaw, 0);
     g.hero.mesh.group.visible = true;
+    g.cam.snap(g.hero);
     this.hubT = 0;
     g.camera = (dt) => this.hubCam(dt);
+    this.hubCam(0);
   }
   /** Where the hub looks: up the hill from the plaza by day, along with a groomer at night. */
   private hubCam(dt: number) {
@@ -173,9 +185,11 @@ export class Menu {
   endDay() {
     const g = this.g;
     if (this.top?.name === 'dayend') return;
+    this.clearRes();
     g.fade(() => {
       while (this.stack.length) { const s = this.stack.pop()!; s.close?.(); s.el.remove(); }
       if (g.lifts.ride) g.lifts.abandon();
+      g.tut.cancel();
       g.events.cancel();
       g.prog.finishRun();
       g.paused = false;
@@ -198,6 +212,7 @@ function stand(g: Game) { const t = g.world.trail('woodsmoke'), p = t.at(t.len -
 
 export function startRiding(m: Menu) {
   const g = m.g, s = g.save;
+  if (s.hour >= 19) { m.endDay(); return; }
   if (!s.tutorial) { m.ride(() => g.tut.start(() => m.open('assist'))); return; }
   m.ride(() => {
     if (s.hour < OPEN + 0.15 && !s.at) {
@@ -218,7 +233,7 @@ const hub: Maker = (m) => {
       arm('Ride', !s.tutorial ? 'First lesson, two minutes' : s.hour < OPEN + 0.15 ? 'First chair' : clockText(s.hour), () => startRiding(m), { go: true }),
       div('arms',
         arm('Trail map', '', () => m.open('map')),
-        arm('Events', '', () => m.open('events'), { dot: d.powderDay && !s.flags.includes('dash' + s.day) || !s.events[`w${d.season}_${wk.week}`] && g.level() >= 2 }),
+        arm('Events', '', () => m.open('events'), { dot: d.powderDay && !s.flags.includes('dash' + s.day) || s.events[`w${d.season}_${wk.week}`] === undefined && g.level() >= 2 }),
         arm('Locker', free ? `${free} to spend` : '', () => m.open('locker'), { dot: free > 0 }),
         arm('Career', '', () => m.open('career'), { dot: g.social.waiting.length > 0 }),
         arm('Clips', '', () => m.open('clips')),
@@ -232,7 +247,7 @@ export function report(g: Game): HTMLElement {
   const seasonName = d.phase === 'early' ? 'Early season' : d.phase === 'mid' ? 'Midwinter' : 'Spring';
   return h('section', { class: 'report', 'aria-label': 'Daily Mountain Report' },
     h('header', null, div('row', icon(sky), h('h2', null, d.powderDay ? 'Powder day' : 'Mountain report')), h('p', null, `${WEEKDAYS[d.weekday]}, day ${d.n} of ${SEASON_DAYS}. ${seasonName}. ${d.headline}`)),
-    h('dl', { class: 'facts' }, ...([['Overnight', cm(d.newSnow)], ['Base', cm(d.base)], ['Summit', deg], ['Wind', `${Math.round((s.settings.units === 'imperial' ? 2.237 : 3.6) * Math.max(1, w.wind))}`]] as const).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b)))),
+    h('dl', { class: 'facts' }, ...([['Overnight', cm(d.newSnow)], ['Base', cm(d.base)], ['Summit', deg], ['Wind', windFmt(Math.max(1, w.wind), s.settings.units)]] as const).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b)))),
     h('ul', { class: 'tasks scroll' }, ...g.prog.daily.map((q, i) => {
       const done = s.daily.done[i], p = s.daily.prog[i];
       return h('li', { class: `task${done ? ' done' : ''}` }, h('span', { class: 'box' }, done ? icon('check') : null), h('span', { class: 't' }, q.text), h('b', null, done ? 'Done' : q.goal > 1 ? `${fmt(Math.min(p, q.goal))}/${fmt(q.goal)}` : ''));
@@ -247,9 +262,9 @@ const pauseScreen: Maker = (m) => {
   const cut: HTMLElement[] = inCon
     ? [row('Start over', () => { const t = g.events.trial, c = g.events.con; if (t) { const gh = t.ghost?.d ?? null, foe = gh && gh.who !== g.save.name ? gh : null; m.ride(() => (t.type === 'line' ? g.events.startLine(t.id, false, foe) : g.events.startTrail(t.id, foe))); } else if (c) m.ride(() => g.events.contest(c.kind, { stop: c.stop, weekly: c.weekly, powder: c.powder, duel: c.duel, trail: c.trail })); }), row('Leave the event', () => m.ride(() => { g.events.cancel(); g.prog.beginRun(); }))]
     : g.tut.on ? [row('Skip lesson', () => { m.pop(); g.tut.finish(true); })]
-    : onLift ? [] : [row(g.lifts.lastLift ? `Back to the top of ${g.lifts.view.line(g.lifts.lastLift).def.name}` : 'Back to the top', () => m.ride(() => { g.prog.finishRun(); g.save.hour = Math.min(16.4, g.save.hour + 0.12); g.lifts.arrive(g.lifts.lastLift || 'hearth_quad'); g.prog.beginRun(); }))];
+    : onLift ? [] : [row(g.lifts.lastLift ? `Back to the top of ${g.lifts.view.line(g.lifts.lastLift).def.name}` : 'Back to the top', () => m.ride(() => { g.prog.finishRun(); g.save.hour = Math.max(g.save.hour, Math.min(16.4, g.save.hour + 0.12)); g.lifts.arrive(g.lifts.lastLift || 'hearth_quad'); g.prog.beginRun(); }))];
   const el = div('screen dim pause', div('head', h('h2', null, 'Paused'), h('span', { class: 'mut' }, `${clockText(g.hour)}, ${WEEKDAYS[g.day.weekday]}`), m.purse()),
-    div('cols', div('list', row('Keep riding', () => m.pop(), 'btn go', true), ...cut, inCon || g.tut.on ? null : row('Trail map', () => m.open('map')), row('Photo mode', () => { m.pop(); m.open('photo'); }), inCon || g.tut.on ? null : row('Locker', () => m.open('locker')), row('Settings', () => m.open('settings')), inCon || g.tut.on ? null : row('End the day', () => m.endDay()), row('Main menu', () => m.hub())), report(g)));
+    div('cols', div('list', row('Keep riding', () => m.pop(), 'btn go', true), ...cut, inCon || g.tut.on ? null : row('Trail map', () => m.open('map')), btn('Photo mode', () => { if (g.hero.ragOn) return; m.pop(); m.open('photo'); }, 'btn', { disabled: g.hero.ragOn }), inCon || g.tut.on ? null : row('Locker', () => m.open('locker')), row('Settings', () => m.open('settings')), inCon || g.tut.on ? null : row('End the day', () => m.endDay()), row('Main menu', () => m.hub())), report(g)));
   return { el };
 };
 
@@ -275,7 +290,7 @@ export async function shareGhost(g: Game, d: Ghost) {
   const url = `${location.origin}${location.pathname}#r=${await encodeGhost({ ...d, who: g.save.name })}`, n = navigator as any;
   const text = `Beat my ${mmss(d.time)} in Cold Smoke`;
   if (n.share && matchMedia('(pointer: coarse)').matches) { try { await n.share({ title: 'Cold Smoke', text, url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); g.hud.visible(true); g.hud.toast('Link copied', 'Anyone who opens it races your ghost.'); setTimeout(() => { if (g.scene !== 'ride') g.hud.visible(false); }, 3000); } catch { prompt('Copy this link', url); }
+  try { await navigator.clipboard.writeText(url); const wasHidden = g.hud.el.hidden; g.hud.visible(true); g.hud.toast('Link copied', 'Anyone who opens it races your ghost.'); setTimeout(() => { if (wasHidden && (g.scene !== 'ride' || g.paused)) g.hud.visible(false); }, 3000); } catch { prompt('Copy this link', url); }
 }
 /** Someone sent you a run. */
 const raceInvite: Maker = (m, d: Ghost) => {
@@ -395,7 +410,7 @@ const careerPart: Maker = (m, o: { then?: () => void } = {}) => {
   const leave = () => { m.pop(); o.then?.(); };
   const buttons = () => { bar.replaceChildren(btn('Watch again', () => run(false)), g.replay.canFilm ? btn([icon('share'), 'Make the video'], () => run(true)) : '', btn(o.then ? 'Next season' : 'Done', leave, 'btn go')); };
   if (!order.length) { cap.textContent = 'No clips this season. Land something and it saves itself.'; buttons(); } else run(false);
-  return { el, back: leave, close: () => { g.replay.stop(); void lvl; }, tick: (dt) => { t += dt; if (title > 0) { title -= dt; intro.style.opacity = String(clamp(title * 2, 0, 1)); if (title <= 0) intro.hidden = true; } void over; } };
+  return { el, back: leave, close: () => { if (stopFilm) { const s = stopFilm; stopFilm = null; void s(); } g.replay.stop(); void lvl; }, tick: (dt) => { t += dt; if (title > 0) { title -= dt; intro.style.opacity = String(clamp(title * 2, 0, 1)); if (title <= 0) intro.hidden = true; } void over; } };
 };
 
 const sponsorScreen: Maker = (m, id: string) => {
@@ -469,6 +484,6 @@ export function runTicket(g: Game, t: Ticket, close: () => void): HTMLElement {
   const r = t.run, ln = (a: string, b: string) => div('ln', h('span', null, a), h('b', null, b)), imp = g.save.settings.units === 'imperial';
   const names = [...new Set(r.trails)].map((id) => g.world.trail(id).def.name);
   return div('ticket board-in', h('header', null, h('h3', null, t.record ? 'Best run yet' : `Run ${t.n}`), h('span', { class: 'num' }, fmt(r.score)), btn(icon('close'), close, 'btn small plain x', { 'aria-label': 'Put the ticket away' })),
-    div('body', names.length ? h('p', null, names.join(', ')) : null, r.best ? ln('Best trick', r.best.name) : null, ln('Vertical', imp ? `${fmt(r.vert * 3.28)} ft` : `${fmt(r.vert)} m`), ln('Top speed', `${Math.round(r.top * (imp ? 2.237 : 3.6))} ${imp ? 'mph' : 'km/h'}`), r.first >= 8 ? ln('First tracks', `${fmt(r.first)} m`) : null, ln('Earned', `${fmt(t.xp)} XP, ${fmt(t.cash)} cash`), ...r.goals.map((q) => div('row goal', icon('check'), h('span', null, q))), xpBar(g)));
+    div('body', names.length ? h('p', null, names.join(', ')) : null, r.best ? ln('Best trick', r.best.name) : null, ln('Vertical', imp ? `${fmt(r.vert * 3.28)} ft` : `${fmt(r.vert)} m`), ln('Top speed', `${Math.round(r.top * (imp ? 2.237 : 3.6))} ${imp ? 'mph' : 'km/h'}`), r.first >= 8 ? ln('First tracks', distFmt(r.first, g.save.settings.units)) : null, ln('Earned', `${fmt(t.xp)} XP, ${fmt(t.cash)} cash`), ...r.goals.map((q) => div('row goal', icon('check'), h('span', null, q))), xpBar(g)));
 }
 void DISC; void RIVALS; void TREE_NAME; void damp; void lerp;
