@@ -10,6 +10,9 @@ const CELL = 24;
 
 export class Tracks {
   private p = new Float32Array(CAP * STRIDE);
+  private prev = new Int32Array(CAP).fill(-1);
+  private next = new Int32Array(CAP).fill(-1);
+  private gen = new Uint32Array(CAP);
   private n = 0;
   private total = 0;
   private grid = new Map<number, number[]>();
@@ -74,22 +77,42 @@ export class Tracks {
 
   clear() {
     this.n = this.total = 0;
+    this.prev.fill(-1);
+    this.next.fill(-1);
     this.grid.clear();
+    this.last.clear();
     this.farCount = -1;
   }
 
   /** Append a point; start = true breaks the ribbon. */
-  add(x: number, z: number, nx: number, nz: number, hw: number, depth: number, comp: number, start: boolean) {
+  add(x: number, z: number, nx: number, nz: number, hw: number, depth: number, comp: number, start: boolean, from = -1): number {
     const i = this.n;
     const o = i * STRIDE, p = this.p;
-    p[o] = x; p[o + 1] = z; p[o + 2] = nx; p[o + 3] = nz; p[o + 4] = hw; p[o + 5] = depth; p[o + 6] = comp; p[o + 7] = start || i === 0 ? 1 : 0;
+    if (this.total >= CAP) {
+      const oldKey = Math.floor(p[o + 1] / CELL) * 1024 + Math.floor(p[o] / CELL);
+      const og = this.grid.get(oldKey);
+      if (og) {
+        const idx = og.indexOf(i);
+        if (idx >= 0) og.splice(idx, 1);
+        if (!og.length) this.grid.delete(oldKey);
+      }
+      const nx_ = this.next[i];
+      if (nx_ >= 0 && this.prev[nx_] === i) { this.prev[nx_] = -1; p[nx_ * STRIDE + 7] = 1; }
+      this.next[i] = -1;
+    }
+    const prevIdx = start ? -1 : from >= 0 ? from : i > 0 ? i - 1 : -1;
+    const link = prevIdx >= 0 && prevIdx !== i ? prevIdx : -1;
+    this.prev[i] = link;
+    this.next[i] = -1;
+    if (link >= 0) this.next[link] = i;
+    this.gen[i] = ++this.total;
+    p[o] = x; p[o + 1] = z; p[o + 2] = nx; p[o + 3] = nz; p[o + 4] = hw; p[o + 5] = depth; p[o + 6] = comp; p[o + 7] = link < 0 ? 1 : 0;
     const key = Math.floor(z / CELL) * 1024 + Math.floor(x / CELL);
     let g = this.grid.get(key);
     if (!g) this.grid.set(key, (g = []));
     g.push(i);
-    this.n++;
-    this.total++;
-    if (this.n >= CAP) { this.n = 0; this.p[STRIDE - 1] = 1; }
+    this.n = (i + 1) % CAP;
+    return i;
   }
 
   private fill(cx: number, cz: number, half: number): number {
@@ -102,9 +125,9 @@ export class Tracks {
         if (!g) continue;
         for (let k = g.length - 1; k >= 0; k--) {
           const i = g[k];
-          const o = i * STRIDE;
-          if (p[o + 7] === 1 || i === 0) continue;
-          const a = o - STRIDE;
+          const o = i * STRIDE, pi = this.prev[i];
+          if (pi < 0) continue;
+          const a = pi * STRIDE;
           for (let e = 0; e < 2; e++) {
             const s = e ? o : a;
             const w = p[s + 4] * 1.6;
@@ -169,15 +192,16 @@ export class Tracks {
     const q = abs(uv.sub(0.5));
     return this.farTex.sample(uv).mul(smoothstep(0.5, 0.45, max(q.x, q.y)));
   }
-  private last = new Map<object, { x: number; z: number; on: boolean }>();
+  private last = new Map<object, { x: number; z: number; on: boolean; idx: number; gen: number }>();
   /** Lay track for a rider when it has moved far enough. */
   lay(id: object, on: boolean, x: number, z: number, yaw: number, slip: number, edge: number, depth: number, comp: number) {
     let l = this.last.get(id);
-    if (!l) this.last.set(id, (l = { x, z, on: false }));
+    if (!l) this.last.set(id, (l = { x, z, on: false, idx: -1, gen: 0 }));
     if (!on) { l.on = false; return; }
     const d = Math.hypot(x - l.x, z - l.z);
     if (l.on && d < 0.24) return;
-    const brk = !l.on || d > 4;
+    const valid = l.idx >= 0 && this.gen[l.idx] === l.gen;
+    const brk = !l.on || !valid || d > 4;
     // ribbon normal is perpendicular to travel
     let tx = x - l.x, tz = z - l.z;
     if (brk || d < 0.01) { tx = Math.sin(yaw + slip); tz = -Math.cos(yaw + slip); }
@@ -186,7 +210,8 @@ export class Tracks {
     const e = Math.min(1, Math.abs(edge) / 0.7);
     // a railed edge is a thin line; a skid sweeps the length of the board
     const hw = Math.max((1 - e) * 0.13 + e * 0.045 + depth * 0.45, sl * 0.7);
-    this.add(x, z, -tz / tl, tx / tl, hw, depth, comp, brk);
+    l.idx = this.add(x, z, -tz / tl, tx / tl, hw, depth, comp, brk, l.idx);
+    l.gen = this.gen[l.idx];
     l.x = x; l.z = z; l.on = true;
   }
 }

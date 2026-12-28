@@ -423,7 +423,7 @@ export class SnowPatch {
     if (!on) { this.t.patchRect.value.w = 0; return; }
     const n = this.n, st = this.st;
     const ni = Math.round(x / st) - (n >> 1), nj = Math.round(z / st) - (n >> 1);
-    if (ni === this.oi && nj === this.oj) return;
+    if (ni === this.oi && nj === this.oj) { this.t.patchRect.value.w = 0.7; return; }
     const full = Math.abs(ni - this.oi) >= n || Math.abs(nj - this.oj) >= n;
     const mod = (a: number) => ((a % n) + n) % n;
     const D = this.data, w = this.w;

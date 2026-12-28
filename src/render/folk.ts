@@ -46,19 +46,31 @@ function figure(pose: FolkPose, ski: boolean): import('three/webgpu').BufferGeom
   return g;
 }
 
+const PAL = JACKETS.map((c) => lin(c));
+
 export class Folk {
   mesh: import('three/webgpu').InstancedMesh;
   cap: number;
   n = 0;
+  private tint: InstanceType<typeof THREE.InstancedBufferAttribute>;
+  private seed: number;
   constructor(pose: FolkPose, ski: boolean, cap: number, seed = 1) {
     this.cap = cap;
-    const r = mulberry32(seed), tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-    for (let i = 0; i < cap; i++) tint.setXYZ(i, ...lin(JACKETS[Math.floor(r() * JACKETS.length)]));
+    this.seed = seed;
+    const r = mulberry32(seed), tint = (this.tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
+    for (let i = 0; i < cap; i++) tint.setXYZ(i, ...PAL[Math.floor(r() * PAL.length)]);
     this.mesh = new THREE.InstancedMesh(figure(pose, ski), solidInstanced(tint), cap);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
   }
   begin() { this.n = 0; }
-  put(m: import('three/webgpu').Matrix4) { if (this.n < this.cap) this.mesh.setMatrixAt(this.n++, m); }
-  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; }
+  put(m: import('three/webgpu').Matrix4, id?: number) {
+    if (this.n >= this.cap) return;
+    if (id !== undefined) {
+      const k = (Math.imul((id | 0) + this.seed * 31, 2654435761) >>> 0) % PAL.length;
+      this.tint.setXYZ(this.n, ...PAL[k]);
+    }
+    this.mesh.setMatrixAt(this.n++, m);
+  }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; this.tint.needsUpdate = true; }
 }

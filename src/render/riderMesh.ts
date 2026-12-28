@@ -245,12 +245,24 @@ export class RiderMesh {
     list.forEach((h, i) => this.pal[i].copy(lin(h)));
     this.pattern.value = o.pattern;
     this.skiCol.value.copy(lin(o.accent)).lerp(lin(o.jacket), 0.5);
-    if (bodies) { this.body[0].geometry = bodies[o.head][0]; this.body[1].geometry = bodies[o.head][1]; }
+    if (bodies) {
+      this.body[0].geometry = bodies[o.head][0];
+      this.body[1].geometry = bodies[o.head][1];
+      if (this.shadows.length) this.shadows[0].geometry = bodies[o.head][1];
+    }
   }
   setArt(a: BoardArt) {
     if (!this.canvas || !this.artTex) return;
     drawBoard(this.canvas, a);
     this.artTex.needsUpdate = true;
+  }
+  dispose() {
+    (this.body[0]?.material as any)?.dispose?.();
+    (this.gear[0]?.material as any)?.dispose?.();
+    this.artTex?.dispose();
+    this.artTex = null;
+    for (const s of this.shadows) (s.material as any)?.dispose?.();
+    this.shadows = [];
   }
 
   private skinned(): { p: Node; n: Node } {
