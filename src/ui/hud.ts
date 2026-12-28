@@ -167,8 +167,21 @@ export class Hud {
   quiet(v: boolean) { this.el.classList.toggle('quiet', v); }
   visible(v: boolean) { this.el.hidden = !v; }
 
+  private meter = div('meter num');
+  private mt = { n: 0, t: 0, w: 0 };
+  /** for tuning on a real phone: average and worst frame each half second, and what Auto has picked */
+  private readout(dt: number) {
+    const on = this.g.save.settings.meter, M = this.mt, e = this.g.eng;
+    if (on !== !!this.meter.parentElement) { if (on) this.el.append(this.meter); else this.meter.remove(); }
+    if (!on) return;
+    M.n++; M.t += dt; M.w = Math.max(M.w, dt);
+    if (M.t < 0.5) return;
+    this.meter.textContent = `${Math.round(M.n / M.t)} fps, worst ${Math.round(M.w * 1000)} ms, ${e.q.name} ${Math.round(e.dynScale * 100)}%, ${e.isWebGPU ? 'WebGPU' : 'WebGL 2'}`;
+    M.n = M.t = M.w = 0;
+  }
   update(dt: number) {
     const g = this.g, m = g.hero.sim, J = g.judge, S = g.save.settings;
+    this.readout(dt);
     if (this.subT > 0) { this.subT -= dt; if (this.subT <= 0) this.sub.hidden = true; }
     if (this.trickT > 0) { this.trickT -= dt; if (this.trickT < 0.2) this.trick?.classList.add('out'); if (this.trickT <= 0) { this.trick?.remove(); this.trick = null; } }
     if (g.scene !== 'ride') { this.stick.hidden = this.loadb.hidden = this.air.hidden = true; this.corners.classList.remove('on'); }

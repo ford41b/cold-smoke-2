@@ -64,9 +64,11 @@ async function boot() {
   (window as any).ready = true;
 
   // sound, full screen and landscape need a finger on the glass first
+  let kept = false;
   const wake = () => {
     g.snd.start();
     if (!g.music.playing) g.music.play(Math.floor(g.save.day + g.save.seed) % 6);
+    if (!kept) { kept = true; navigator.storage?.persist?.().catch(() => {}); } // ask the browser not to clear the save when space runs low
     const el = document.documentElement as any, phone = matchMedia('(pointer: coarse)').matches, app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     if (phone && !app && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
   };

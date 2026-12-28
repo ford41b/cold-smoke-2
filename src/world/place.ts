@@ -132,7 +132,7 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
   drop('tg1', 'tongs', 300, 0, 3, 12, 14, 'Pinch');
   drop('ec1', 'eclipse', 34, 0, 4, 10, 24, 'Eclipse Cornice');
   drop('co1', 'corona', 420, -16, 3.5, 12, 26, 'Rim Drop');
-  drop('st1', 'secret_stash', 420, 5, 4, 14, 24, 'Stash Drop');
+  drop('st1', 'secret_stash', 420, 5, 4, 14, 24, 'Pantry Drop');
   const pt = c.trail('pillow_talk');
   let row = 0;
   for (let s = 330; s < 860; s += 11 + rnd() * 5) {

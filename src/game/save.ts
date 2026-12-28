@@ -19,6 +19,8 @@ export interface Settings {
   goofy: boolean;
   units: 'metric' | 'imperial';
   hud: boolean;
+  /** live frame-rate readout */
+  meter: boolean;
   camera: 'chase' | 'filmer' | 'helmet';
 }
 export interface TrailStat { rides: number; best: number; score: number }
@@ -70,7 +72,7 @@ export const newSave = (): Save => ({
   gear: { board: 'rental', boots: 'rental', bindings: 'rental', wax: 'universal' }, owned: ['rental', 'universal', 'fit_house'], outfit: { ...DEFAULT_OUTFIT }, outfitId: 'fit_house', art: { ...DEFAULT_ART }, arts: {},
   lifts: ['carpet', 'hearth_quad', 'tbar'], trails: {}, explored: '', found: [], spotted: [], lines: {}, pins: [], at: '', daily: { day: 0, prog: [0, 0, 0], done: [false, false, false] }, events: {}, sponsors: {}, rivals: {},
   tour: { stop: 0, points: {}, done: false }, flags: [], best: {}, stats: {}, tutorial: false, seasonsDone: 0,
-  settings: { input: defaultInputSettings(), assist: 'light', quality: 'auto', fps: 60, master: 0.9, sfx: 0.9, music: 0.6, haptics: true, shake: 1, text: 1, colorblind: false, subtitles: true, goofy: false, units: 'metric', hud: true, camera: 'chase' },
+  settings: { input: defaultInputSettings(), assist: 'light', quality: 'auto', fps: 60, master: 0.9, sfx: 0.9, music: 0.6, haptics: true, shake: 1, text: 1, colorblind: false, subtitles: true, goofy: false, units: 'metric', hud: true, meter: false, camera: 'chase' },
 });
 
 const KEY = 'coldsmoke.save', BAK = 'coldsmoke.save.bak';

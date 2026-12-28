@@ -39,7 +39,7 @@ export class Menu {
       if (a === 'pause') { if (this.stack.length) this.back(); else if (g.scene === 'ride' || g.scene === 'lift') this.open('pause'); return true; }
       if (a === 'photo' && !this.stack.length && (g.scene === 'ride' || g.scene === 'lift') && !g.hero.ragOn) { this.open('photo'); return true; }
     });
-    g.hooks.frame.push((dt) => { this.top?.tick?.(dt); this.overlay.tick(dt); this.closing(); });
+    g.hooks.frame.push((dt) => { this.top?.tick?.(dt); this.overlay.tick(dt); this.closing(); this.pushOff(dt); });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) { g.snd.resume(); return; }
       g.persist();
@@ -145,6 +145,17 @@ export class Menu {
     }
     if (c.fov !== 58) { c.fov = 58; c.updateProjectionMatrix(); }
     g.eng.focus.copy(g.hero.pos);
+  }
+
+  /** Stopped on the hill for a while: offer a way to get going again. */
+  private idle = 0;
+  private pushOff(dt: number) {
+    const g = this.g, m = g.hero.sim, still = g.scene === 'ride' && !g.locked && !this.stack.length && !g.tut.on && !g.hero.ragOn && !g.events.con && m.mode === 'snow' && m.speed < 0.7 && !g.prompts.has('lift');
+    this.idle = still ? this.idle + dt : 0;
+    const want = this.idle > 2.5;
+    if (want === g.prompts.has('go')) return;
+    if (want) g.prompt('go', 'Push off', () => { this.idle = 0; m.rest = false; const f = m.fwd(); m.vel.x += f.x * 3.2; m.vel.y += f.y * 3.2; m.vel.z += f.z * 3.2; }, 'play');
+    else g.prompt('go', null);
   }
 
   /** Lifts are shut and the light is going. */

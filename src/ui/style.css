@@ -350,3 +350,6 @@ canvas.map { display: block; width: 100%; height: 100%; touch-action: none; }
 .big .locker .item { flex-wrap: wrap; column-gap: .5rem; } .big .t-outfits { grid-template-columns: 1.25fr 1fr; }
 .big .facts { padding: .3rem 1rem; } .big .facts dd { font-size: 1.15rem; } .big .report header p { font-size: .85rem; }
 .big .post .wordmark { font-size: min(3rem, 9vw, 15vh); }
+
+/* tuning readout */
+#hud .meter { position: absolute; left: var(--pl); bottom: calc(var(--pb) + 3.6rem); padding: .2rem .5rem; background: #0b2229d9; color: #fff; font: 600 .78rem/1.3 'Text', sans-serif; border-radius: 4px; }

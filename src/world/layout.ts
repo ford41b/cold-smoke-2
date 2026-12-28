@@ -142,7 +142,7 @@ export const TRAILS: TrailDef[] = [
   { id: 'wide_open', name: 'Wide Open', rating: 'blue', peak: 'halo', snow: 'groomed', width: 70, grade: true,
     pts: [[1745, 1850], [1880, 1730], [2070, 1690], [2250, 1820], [2300, 2060], [2300, 2270], [2405, 2460]],
     note: 'Above the trees. Carve it edge to edge.' },
-  { id: 'corona', name: 'Corona', rating: 'black', peak: 'halo', snow: 'natural', width: 40, grade: false,
+  { id: 'corona', name: 'Penumbra', rating: 'black', peak: 'halo', snow: 'natural', width: 40, grade: false,
     pts: [[1745, 1845], [1800, 1650], [1980, 1420], [2200, 1400], [2360, 1600], [2400, 1900], [2400, 2200], [2400, 2470]],
     note: 'Ride the rim, drop where you dare.' },
   { id: 'eclipse', name: 'Eclipse', rating: 'double', peak: 'halo', snow: 'natural', width: 16, grade: false, stormOnly: true,
@@ -162,7 +162,7 @@ export const TRAILS: TrailDef[] = [
     pts: [[4430, 3235], [4310, 3500], [4330, 3800], [4200, 4080], [4120, 4350], [3930, 4600], [3680, 4830], [3400, 5030], [3080, 5110]],
     note: 'Cat track from the lake back to a warm lodge.' },
   // ---- The Thimble (hidden)
-  { id: 'secret_stash', name: 'Secret Stash', rating: 'black', peak: 'thimble', snow: 'natural', width: 44, grade: false,
+  { id: 'secret_stash', name: 'Cold Storage', rating: 'black', peak: 'thimble', snow: 'natural', width: 44, grade: false,
     pts: [[5450, 3845], [5250, 3960], [5000, 4070], [4700, 4150], [4400, 4160], [4210, 4100]],
     note: 'You found it. Tell nobody.' },
 ];

@@ -322,7 +322,7 @@ export class Game {
   slow(sec: number, scale = 0.35) { this.slowT = sec; this.timeScale = scale; }
 
   /** Contextual button. Named sources so systems do not fight over it. */
-  private prompts = new Map<string, { label: string; on: () => void; ic: string }>();
+  prompts = new Map<string, { label: string; on: () => void; ic: string }>();
   prompt(src: string, label: string | null, on?: () => void, ic = 'flag') {
     if (label) this.prompts.set(src, { label, on: on!, ic }); else this.prompts.delete(src);
     const top = [...this.prompts.values()].pop();
@@ -425,7 +425,7 @@ export class Game {
         if (m.mode === 'air') h.grabAlt = alt;
       } else if (this.scene !== 'cut') { h.input.lean = h.input.weight = h.input.crouch = 0; h.input.grab = 0; h.input.pop = false; }
       for (const s of this.systems) s.update?.(dt);
-      if (!h.ragOn && !h.seat && !h.puppet) h.step(dt);
+      if (!h.ragOn && !h.seat && !h.puppet && this.scene !== 'hub') h.step(dt); // in the menu you just stand there
       if (riding) this.judge.update(dt, h.grabAlt);
       h.animate(dt);
       h.fx(dt, this.spray, this.eng.tracks, this.density);

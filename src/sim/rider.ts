@@ -333,9 +333,13 @@ export class RiderSim {
     // press on the tail and shove it round
     let brake = 0;
     if (brakeIn > 0 && v > 1) {
-      const side = Math.abs(x) > 0.2 ? Math.sign(x) : this.lastSide;
-      const tgt = -side * 74 * DEG * brakeIn;
-      om += (slipAng - tgt) * 5.5 * brakeIn;
+      // once the board is broadside the edge it slides on is spoken for: a thumb crossing the middle must not swap it
+      const broad = Math.abs(slipAng) > 0.3 && v > 3.5;
+      const side = broad ? -Math.sign(slipAng) : Math.abs(x) > 0.2 ? Math.sign(x) : this.lastSide;
+      // asking for the other side swings the board back through straight first, then onto the new edge
+      const swap = broad && Math.abs(x) > 0.3 && Math.sign(x) !== side;
+      const tgt = swap ? 0 : -side * 74 * DEG * brakeIn;
+      om += (slipAng - tgt) * (swap ? 8 : 5.5) * brakeIn;
       brake = brakeIn;
       if (Math.sign(this.edge) !== side || e < 0.35) this.edge += (side * 0.42 - this.edge) * damp(9, dt);
     }
@@ -408,7 +412,7 @@ export class RiderSim {
     vs += (gLat + aLat + aLatDrag) * dt;
     if (Math.abs(vs) < 0.02 && Math.abs(gLat) < cap) vs = 0;
     // stopped on purpose: the edge stays dug in
-    if (this.rest && v < 0.9 && fall < 0.42) { vf *= 0.8; vs *= 0.8; if (v < 0.25) { vf = 0; vs = 0; } }
+    if (this.rest && v < 1.5 && fall < 0.55) { vf *= 0.92; vs *= 0.92; if (v < 0.3) { vf = 0; vs = 0; } }
     const vn1 = vn + (an - gN) * dt;
     vel.x = f.x * vf + r.x * vs + n.x * vn1;
     vel.y = f.y * vf + r.y * vs + n.y * vn1;
