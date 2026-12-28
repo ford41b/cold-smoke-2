@@ -217,7 +217,7 @@ export class RiderMesh {
     if (!bodies) throw new Error('bodies not loaded');
     if (!G_BOARD) { G_BOARD = boardGeo(BOARD_SHAPE); G_SKI = skiGeo(); G_POLE = poleGeo(); }
     this.ghost = ghost;
-    this.ski = !!o.ski;
+    this.ski = this.pose.ski = !!o.ski;
     this.scale = o.scale ?? 1;
     this.outfit = { ...DEFAULT_OUTFIT, ...o.outfit };
     this.bonesU = uniformArray(this.rig.bones as any, 'mat4');

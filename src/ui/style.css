@@ -83,6 +83,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .trick.out { opacity: 0; transition: opacity .18s; }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
 .air { font: 700 1.5rem/1 'Sign', sans-serif; padding: .35rem .9rem; }
+.race { display: flex; align-items: center; gap: .9rem; padding: .35rem .95rem; }
+.race b { font-size: 1.75rem; } .race span { display: block; font: 600 .92rem/1.15 'Text', sans-serif; color: var(--on-2); white-space: nowrap; }
+.race i { font: 700 1.05rem/1 'Sign', sans-serif; font-style: normal; color: var(--good); } .race i.neg { color: var(--bad); }
+.count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 7rem; opacity: 0; color: #fff; text-shadow: 0 3px 0 var(--board), 0 0 14px rgb(6 22 28 / .6); }
+.ptr { position: absolute; left: 0; top: 0; width: 0; height: 0; color: var(--gold); }
+.ptr svg { position: absolute; width: 30px; height: 30px; left: -15px; top: -30px; stroke: var(--ink); stroke-width: 1.6px; transform: rotate(var(--rot, 0deg)); }
+.ptr span { position: absolute; bottom: 34px; left: 0; transform: translateX(-50%); font-size: 1.1rem; padding: .15rem .5rem; background: var(--board); color: #fff; border-radius: 4px; white-space: nowrap; }
+.ptr.off span { bottom: auto; top: 10px; }
 .notes { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
 .note { background: var(--board); padding: .22rem .7rem; border-radius: 4px; font: 600 .95rem/1.2 'Text', sans-serif; animation: drop .14s ease-out; }
 .note b { color: var(--gold); font: 700 1.05rem/1 'Sign', sans-serif; margin-left: .3rem; }

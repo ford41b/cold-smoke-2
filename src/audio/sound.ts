@@ -112,6 +112,14 @@ export class Sound {
       this.hum = { g, p };
     }
   }
+  private tapNode: MediaStreamAudioDestinationNode | null = null;
+  /** a copy of the mix for video recording */
+  tap(): MediaStreamAudioDestinationNode | null {
+    const c = this.ctx as AudioContext | null;
+    if (!c || !('createMediaStreamDestination' in c)) return null;
+    if (!this.tapNode) { this.tapNode = c.createMediaStreamDestination(); this.master.connect(this.tapNode); }
+    return this.tapNode;
+  }
   setVolumes() {
     if (!this.ctx) return;
     this.master.gain.value = this.vol.master; this.sfx.gain.value = this.vol.sfx; this.amb.gain.value = this.vol.sfx; this.music.gain.value = this.vol.music * 0.55;

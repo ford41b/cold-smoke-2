@@ -1,6 +1,6 @@
 // Drives a RiderSim down a trail line. Used by race rivals, the ghost coach,
 // attract mode and the automated ride tests.
-import type { TrailLine, World } from '../world/world.ts';
+import { TREE_CELL, type Tree, type TrailLine, type World } from '../world/world.ts';
 import { clamp, wrapPi, smooth } from '../core/math.ts';
 import { noInput, type RiderInput } from './params.ts';
 import type { RiderSim } from './rider.ts';
@@ -16,6 +16,9 @@ export class Autopilot {
   vmax = 16;
   /** pop off features */
   jump = false;
+  /** look for gaps between trees */
+  avoid = false;
+  private steer = 0;
   inp: RiderInput = noInput();
   private tick = 0;
   private world: World;
@@ -42,7 +45,8 @@ export class Autopilot {
     const dx = p.x - r.pos.x, dz = p.z - r.pos.z, d = Math.hypot(dx, dz) || 1;
     const want = Math.atan2(dx, -dz);
     const head = v > 1.5 ? r.velYaw() : r.yaw;
-    const al = wrapPi(want - head);
+    if (this.avoid && this.tick === 4) this.steer = this.gap(r, head, wrapPi(want - head), v);
+    const al = wrapPi(want - head) + (this.avoid ? this.steer : 0);
     const kap = (2 * Math.sin(clamp(al, -1.4, 1.4))) / d;
     const e = Math.atan((v * v * kap) / 9.8 + kap * 4);
     const x = Math.sign(e) * Math.pow(clamp(Math.abs(e) / r.p.maxEdge, 0, 1), 1 / 1.3);
@@ -66,4 +70,26 @@ export class Autopilot {
     }
     return inp;
   }
+
+  /** Extra heading that threads the nearest trunks. */
+  private gap(r: RiderSim, head: number, want: number, v: number): number {
+    const w = this.world, T = tree, reach = clamp(v * 1.5, 9, 30), near: number[] = [];
+    const cx = r.pos.x + Math.sin(head + want * 0.5) * reach * 0.5, cz = r.pos.z - Math.cos(head + want * 0.5) * reach * 0.5, R = reach * 0.62 + 3;
+    for (let j = Math.floor((cz - R) / TREE_CELL); j <= Math.floor((cz + R) / TREE_CELL); j++) for (let i = Math.floor((cx - R) / TREE_CELL); i <= Math.floor((cx + R) / TREE_CELL); i++) if (w.treeIn(i, j, T)) near.push(T.x - r.pos.x, T.z - r.pos.z, T.r);
+    if (!near.length) return 0;
+    let best = 0, bc = 1e9;
+    for (let k = -9; k <= 9; k++) {
+      const off = k * 0.085, a = head + want + off, sx = Math.sin(a), sz = -Math.cos(a);
+      let c = Math.abs(off) * 1.4 + Math.abs(off - this.steer) * 0.5;
+      for (let q = 0; q < near.length; q += 3) {
+        const u = near[q] * sx + near[q + 1] * sz;
+        if (u < 0.5 || u > reach) continue;
+        const d = Math.abs(-near[q] * sz + near[q + 1] * sx) - near[q + 2];
+        if (d < 1.9) c += ((1.9 - d) / 1.9) * (d < 0.8 ? 9 : 2.4) * (1.25 - u / reach);
+      }
+      if (c < bc) { bc = c; best = off; }
+    }
+    return best;
+  }
 }
+const tree: Tree = { x: 0, y: 0, z: 0, h: 0, r: 0, kind: 0, rot: 0 };

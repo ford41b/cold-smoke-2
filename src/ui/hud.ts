@@ -1,12 +1,13 @@
 // What you see while riding. Everything lives on small painted plates because
 // the background is snow; nothing sits where the thumbs work.
-import { btn, div, fmt, h, icon, mark } from './dom.ts';
+import { Vector3 } from 'three/webgpu';
+import { btn, div, fmt, h, icon, mark, mmss, svg } from './dom.ts';
 import type { Judged } from '../game/tricks.ts';
 import { grabName } from '../game/tricks.ts';
 import type { Game } from '../game/game.ts';
 import { clockText } from '../game/day.ts';
 import type { TrailHit } from '../world/world.ts';
-import { clamp01, smooth } from '../core/math.ts';
+import { clamp, clamp01, smooth } from '../core/math.ts';
 
 export class Hud {
   g: Game;
@@ -59,8 +60,9 @@ export class Hud {
     this.bc = div('bc', this.extra, this.useBtn, dials);
     this.air.hidden = true;
     this.sub.hidden = this.stick.hidden = this.loadb.hidden = true;
-    this.tc.append(this.air, this.notes);
-    el.append(div('tl', this.pauseBtn, this.trail), div('tr', this.score), this.tc, this.toasts, this.bc, this.sub, this.corners, this.stick, this.loadb, this.flashEl);
+    this.raceEl.hidden = this.ptr.hidden = true;
+    this.tc.append(this.raceEl, this.air, this.notes);
+    el.append(div('tl', this.pauseBtn, this.trail), div('tr', this.score), this.tc, this.toasts, this.bc, this.sub, this.corners, this.stick, this.loadb, this.ptr, this.bigEl, this.flashEl);
     this.legsBox.setAttribute('aria-label', 'Leg strength');
     g.judge.onTrick = (t) => this.showTrick(t);
     g.judge.onNote = (s, p) => this.note(s, p);
@@ -84,7 +86,7 @@ export class Hud {
     const good = t.grade === 'perfect' ? 'Perfect landing' : t.grade === 'sketchy' ? 'Sketchy' : t.tags[0] ?? '';
     this.trick = div('trick board in', h('div', { class: 'nm' }, t.name), h('div', { class: 'pt' }, `+${fmt(t.points)} `, h('span', null, `x${t.mult.toFixed(1)}${good ? `  ${good}` : ''}`)),
       t.kind === 'butter' ? null : h('ul', null, cell('Amplitude', t.amplitude), cell('Difficulty', t.difficulty), cell('Execution', t.execution), cell('Style', t.style), cell('Variety', t.variety)));
-    this.tc.prepend(this.trick);
+    this.tc.insertBefore(this.trick, this.air);
     this.trickT = 2.1;
   }
   note(text: string, pts = 0) {
@@ -109,6 +111,36 @@ export class Hud {
   flash(a = 0.8) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.flashEl.animate([{ opacity: a }, { opacity: 0 }], { duration: 260 });
+  }
+  time(t: number) { return mmss(Math.max(0, t)); }
+  // ---- races: a clock, a place, a gap, and an arrow to the next gate
+  private raceB = h('b', { class: 'num' });
+  private raceS = h('span');
+  private raceG = h('i');
+  private raceEl = div('race board', this.raceB, div('', this.raceS, this.raceG));
+  race(r: { big: string; sub: string; gap: string | null } | null) {
+    this.raceEl.hidden = !r;
+    if (!r) return;
+    set(this.raceB, r.big); set(this.raceS, r.sub); set(this.raceG, r.gap ?? '');
+    this.raceG.classList.toggle('neg', !!r.gap?.startsWith('-'));
+  }
+  private bigEl = div('count num');
+  big(s: string) {
+    this.bigEl.textContent = s;
+    this.bigEl.animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 950, fill: 'forwards' });
+  }
+  private ptr = div('ptr', svg('0 0 24 24', '<path d="M12 21 3 9h18z" fill="currentColor"/>'), h('span', { class: 'num' }));
+  private pv = new Vector3();
+  point(p: { x: number; y: number; z: number } | null, label = '', dist = 0) {
+    this.ptr.hidden = !p;
+    if (!p) return;
+    const c = this.g.eng.camera, v = this.pv.set(p.x, p.y, p.z).project(c), W = innerWidth, H = innerHeight, back = v.z > 1;
+    let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H, off = back || x < 60 || x > W - 60 || y < 70 || y > H - 90;
+    if (off) { if (back) { x = W - x; y = H; } x = clamp(x, W * 0.12, W * 0.88); y = clamp(y, H * 0.28, H * 0.62); }
+    this.ptr.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+    this.ptr.classList.toggle('off', off);
+    this.ptr.style.setProperty('--rot', off ? `${(Math.atan2(y - H / 2, x - W / 2) * 180) / Math.PI - 90}deg` : '0deg');
+    set(this.ptr.lastElementChild as HTMLElement, label || `${Math.round(dist)} m`);
   }
   /** dip to white-out and back; the swap happens while the view is hidden */
   private veil = div('veil');

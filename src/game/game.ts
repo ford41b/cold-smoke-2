@@ -11,6 +11,11 @@ import { SnowState } from '../world/snow.ts';
 import type { Weather } from '../render/sky.ts';
 import { Actor } from './actor.ts';
 import { Lifts } from './lifts.ts';
+import { Progress } from './progress.ts';
+import { Crowd } from './crowd.ts';
+import { Replay } from './replay.ts';
+import { Events } from './events.ts';
+import { levelFor } from './content.ts';
 import { Resort } from '../world/resort.ts';
 import { ResortView } from '../render/resort.ts';
 import { GameCamera, CAM_MODES } from './camera.ts';
@@ -54,6 +59,12 @@ export class Game {
   music = new Music(this.snd);
   hap = new Haptics();
   lifts!: Lifts;
+  prog!: Progress;
+  crowd!: Crowd;
+  replay!: Replay;
+  events!: Events;
+  /** pin the weather for replays and contests */
+  wxHold: Partial<Weather> | null = null;
   resort!: Resort;
   view!: ResortView;
   spray!: Spray;
@@ -121,6 +132,12 @@ export class Game {
     this.hud = new Hud(this, this.ui.hud);
     this.lifts = new Lifts(this);
     this.systems.push(this.lifts);
+    this.prog = new Progress(this);
+    this.systems.push(this.prog);
+    this.crowd = new Crowd(this, q.name === 'low' ? 4 : q.name === 'medium' ? 6 : 9);
+    this.replay = new Replay(this);
+    this.events = new Events(this);
+    this.systems.push(this.crowd, this.events);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
@@ -258,6 +275,7 @@ export class Game {
     if (this.wxT > 0) return;
     this.wxT = 0.2;
     this.wx = weatherAt(this.day, this.save.seed, h);
+    if (this.wxHold) Object.assign(this.wx, this.wxHold);
     // falling snow refills tracks: a storm hour puts down a few centimetres
     if (this.wx.snow > 0.05 && !this.paused) s.snowfall(this.wx.snow * 0.2 * CLOCK * 0.05);
     const warm = this.day.phase === 'spring' ? smooth(9.6, 13.2, h) * (1 - 0.65 * this.wx.cloud) : 0;
@@ -305,8 +323,8 @@ export class Game {
     this.fading = true;
     this.hud.cover(() => { this.fading = false; swap(); }, t);
   }
-  level() { return 1; }
-  award(note: string, pts: number) { this.hud.note(note, pts); }
+  level() { return levelFor(this.save.xp); }
+  award(note: string, pts: number) { this.judge.award(pts, note); }
   stat(k: string, v: number) { this.save.stats[k] = (this.save.stats[k] ?? 0) + v; }
 
   persist() { writeSave(this.save); }
@@ -375,10 +393,11 @@ export class Game {
         if (m.mode === 'air') h.grabAlt = alt;
       } else if (this.scene !== 'cut') { h.input.lean = h.input.weight = h.input.crouch = 0; h.input.grab = 0; h.input.pop = false; }
       for (const s of this.systems) s.update?.(dt);
-      if (!h.ragOn && !h.seat) h.step(dt);
+      if (!h.ragOn && !h.seat && !h.puppet) h.step(dt);
       if (riding) this.judge.update(dt, h.grabAlt);
       h.animate(dt);
       h.fx(dt, this.spray, this.eng.tracks, this.density);
+      this.replay.update(dt);
       if (riding) this.heroSnow(dt);
       this.rescue(dt);
     }

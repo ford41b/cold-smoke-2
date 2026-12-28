@@ -1,6 +1,7 @@
 // The Hollow Range at runtime: decoded height field, feature shapes, trails,
 // tree placement and surface lookups. No rendering imports, so it runs in the
 // main thread, in the world worker and under node tests.
+import { lineGaps } from './lines.ts';
 import { WORLD, TRAILS, LIFTS, LAKE, VILLAGE, PADS, type TrailDef, type LiftDef } from './layout.ts';
 import { featureHeight, type Feature, type Rail } from './features.ts';
 import { placeFeatures } from './place.ts';
@@ -148,6 +149,8 @@ function decPlanar(b: Uint8Array, n: number): Uint8Array {
     }
   return o;
 }
+
+const GAPS = lineGaps(TREE_CELL);
 
 export class World {
   h: Float32Array;
@@ -338,6 +341,12 @@ export class World {
     const ti = this.trails.indexOf(t) * 4096;
     let best: TrailHit | null = null;
     let bd = maxD * maxD;
+    if (ti < 0) {
+      // a line that is not on the trail map
+      for (let k = 0; k < t.n - 1; k++) { const r = this.segHit(t, k, x, z); if (r.dist < bd) { bd = r.dist; best = r; } }
+      if (best) best.dist = Math.sqrt(best.dist);
+      return best;
+    }
     for (const e of this.tgrid[j * TN + i]) {
       if (e < ti || e >= ti + 4096) continue;
       const r = this.segHit(t, e - ti, x, z);
@@ -378,7 +387,7 @@ export class World {
     const z = (j + 0.18 + 0.64 * hash2(i, j + 7919)) * TREE_CELL;
     if (x < 8 || z < 8 || x > WORLD.size - 8 || z > WORLD.size - 8) return false;
     const d = this.map(1, x, z);
-    if (d < 0.04 || r0 > d * 0.94) return false;
+    if (d < 0.04 || r0 > d * 0.94 || GAPS.has(i * 65536 + j)) return false;
     const y = this.baseH(x, z);
     const r1 = hash2(i * 3 + 11, j * 5 + 3);
     // trees shrink toward the treeline

@@ -38,6 +38,8 @@ export class Actor {
   /** seated on a lift, matrix supplied by the lift */
   seat: Matrix4 | null = null;
   lookYaw = 0;
+  /** replays drive the body directly */
+  puppet: (() => void) | null = null;
   waving = 0;
   tracksOn = true;
   private prev = snap();
@@ -118,6 +120,7 @@ export class Actor {
   // ------------------------------------------------------------- pose
   animate(dt: number) {
     this.time += dt;
+    if (this.puppet) { this.puppet(); return; }
     const m = this.sim, p = this.mesh.pose, b = this.cur, a = this.prev, k = this.acc / DT, ns = this.ns;
     if (this.seat) {
       this.mesh.root.copy(this.seat);

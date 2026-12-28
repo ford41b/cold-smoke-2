@@ -48,7 +48,7 @@ export class Judge {
   xpMul = 1;
   run: Judged[] = [];
   private seen = new Map<string, number>();
-  private grabs = new Map<string, number>();
+  private grabs = new Map<string, { n: string; t: number }>();
   private maxGrab = 0;
   private swTake = false;
   private nsTake = 1;
@@ -131,9 +131,11 @@ export class Judge {
     }
     // ---- grabs
     if (m.mode === 'air' && m.grab && m.grabBlend > 0.4) {
-      const n = grabName(m.grab, Math.abs(alt) > 0.5, m.grabTime > 0.7);
-      this.airGrab = n;
-      this.grabs.set(n, (this.grabs.get(n) ?? 0) + dt);
+      const v = Math.abs(alt) > 0.5, key = `${m.grab}${v ? 'a' : ''}`;
+      this.airGrab = grabName(m.grab, v, m.grabTime > 0.7);
+      const q = this.grabs.get(key) ?? { n: '', t: 0 };
+      q.n = this.airGrab; q.t += dt;
+      this.grabs.set(key, q);
       this.maxGrab = Math.max(this.maxGrab, m.grabTime);
     } else this.airGrab = '';
   }
@@ -148,7 +150,7 @@ export class Judge {
   landed(i: LandInfo) {
     if (this.railInfo && i.airTime < 0.22) return;
     const spin = Math.round(Math.abs(i.spin) / Math.PI) * 180, flips = Math.round(Math.abs(i.flip) / (Math.PI * 2));
-    const list = [...this.grabs.entries()].filter((g) => g[1] > 0.12).sort((a, b) => b[1] - a[1]);
+    const list = [...this.grabs.values()].map((g) => [g.n, g.t] as [string, number]).filter((g) => g[1] > 0.12).sort((a, b) => b[1] - a[1]);
     const grab = list[0]?.[0] ?? '';
     if (i.airTime < 0.45 && !spin && !flips && !grab) return;
     if (i.airTime < 0.6 && !spin && !flips && !grab && i.height < 1) return;
