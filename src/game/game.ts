@@ -441,10 +441,32 @@ export class Game {
     this.flakes.camVel.value.copy(this.cam.v);
     h.mesh.hideHead.value = (this.cam.mode === 'helmet' && !this.camera && !h.ragOn) || (this.scene === 'lift' && !!h.seat) ? 1 : 0;
     this.eng.focus.copy(h.pos);
-    if (!this.noDraw) this.spray.flush();
+    if (!this.noDraw) { this.guns(dt); this.spray.flush(); }
     this.audio(real, dt);
     this.eng.syncTracked(this.snow);
     if (!this.noDraw) { this.eng.render(dt); for (const f of this.hooks.post) f(); } else { this.eng.time += dt; U.time.value = this.eng.time; }
+  }
+  /** Early season, cold enough, no storm doing the job for free: the guns run. */
+  private gunT = 0;
+  private guns(dt: number) {
+    const on = this.day.phase === 'early' && this.day.tempC < 0 && this.wx.snow < 0.25 && this.scene !== 'boot', c = this.eng.camera.position;
+    let near = 1e9;
+    if (on) {
+      this.gunT += dt;
+      const step = 30 / this.spray.cap, n = Math.min(4, Math.floor(this.gunT / step));
+      this.gunT = Math.min(step, this.gunT - n * step);
+      for (const q of this.view.guns) {
+        const d = Math.hypot(q.x - c.x, q.z - c.z);
+        near = Math.min(near, d);
+        if (d > 260) continue;
+        const fx = Math.sin(q.yaw), fz = -Math.cos(q.yaw);
+        for (let i = 0; i < n; i++) {
+          const v = 13 + Math.random() * 5, a = (Math.random() - 0.5) * 0.3, dx = fx + fz * a, dz = fz - fx * a;
+          this.spray.emit(q.x + fx * 1.1, q.y + 0.35, q.z + fz * 1.1, dx * v, 7.5 + Math.random() * 3, dz * v, 2.2 + Math.random() * 1.6, 0.8 + Math.random() * 1.1, 0.75, Puff.Powder);
+        }
+      }
+    }
+    this.env.guns = on ? clamp(1 - near / 110, 0, 1) ** 2 : 0;
   }
   /** headless playtests advance without drawing */
   noDraw = false;
@@ -487,10 +509,10 @@ export class Game {
     this.hooks.getUp.forEach((f) => f());
   }
 
-  env = { hum: 0, pan: 0, slide: 0, crowd: 0 };
+  env = { hum: 0, pan: 0, slide: 0, crowd: 0, guns: 0 };
   private audio(real: number, dt: number) {
     const m = this.hero.sim, ride = this.scene === 'ride';
-    this.snd.update(real, ride || this.scene === 'cut' ? m : null, { wind: this.wx.wind, snow: this.wx.snow, hum: this.env.hum, pan: this.env.pan, slide: this.env.slide, crowd: this.env.crowd, helmet: this.cam.mode === 'helmet', paused: this.paused, seated: this.seated });
+    this.snd.update(real, ride || this.scene === 'cut' ? m : null, { wind: this.wx.wind, snow: this.wx.snow, hum: this.env.hum, pan: this.env.pan, slide: this.env.slide, crowd: this.env.crowd, guns: this.env.guns, helmet: this.cam.mode === 'helmet', paused: this.paused, seated: this.seated });
     // the band drops out while you hang, and comes back on the landing
     const big = ride && m.mode === 'air' && m.airTime > 0.28 && m.airTime + m.landT > 0.95;
     this.duckT += ((big ? 0.8 : this.hero.ragOn ? 0.95 : this.paused ? 0.6 : 0) - this.duckT) * damp(big ? 9 : 6, real);

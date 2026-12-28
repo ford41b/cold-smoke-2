@@ -79,6 +79,7 @@ export class Sound {
     loop('air', this.pink, 'highpass', 900, 0.3);
     loop('storm', this.pink, 'bandpass', 330, 0.6, this.amb);
     loop('slide', this.brown, 'lowpass', 190, 0.6, this.amb);
+    loop('guns', this.white, 'bandpass', 3100, 0.4, this.amb);
     loop('crowd', this.pink, 'bandpass', 760, 0.8, this.amb);
     // ice: two hard resonances, amplitude-chopped by the chatter
     {
@@ -134,12 +135,13 @@ export class Sound {
   }
 
   /** Follow the rider. env: wind speed m/s, 0..1 storminess, lift hum 0..1 and pan */
-  update(dt: number, m: RiderSim | null, env: { wind: number; snow: number; hum: number; pan: number; slide: number; crowd: number; helmet: boolean; paused: boolean; seated: boolean }) {
+  update(dt: number, m: RiderSim | null, env: { wind: number; snow: number; hum: number; pan: number; slide: number; crowd: number; guns: number; helmet: boolean; paused: boolean; seated: boolean }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.gust += dt * (0.4 + env.wind * 0.05);
     const gust = 0.6 + 0.4 * Math.sin(this.gust * 1.3) * Math.sin(this.gust * 0.47 + 1);
     this.set('storm', env.paused ? 0.02 : clamp(env.wind * 0.013 * gust + env.snow * 0.03, 0, 0.32), 260 + env.wind * 14 * gust, 0.4);
     this.set('slide', env.slide * 1.3, 120 + env.slide * 120, 0.2);
+    this.set('guns', env.paused ? 0 : env.guns * 0.13, undefined, 0.3);
     this.set('crowd', env.crowd * 0.1, 700 + gust * 160, 0.5);
     this.hum!.g.gain.setTargetAtTime(env.hum * 0.16, this.ctx.currentTime, 0.2);
     this.hum!.p.pan.setTargetAtTime(clamp(env.pan, -1, 1), this.ctx.currentTime, 0.2);

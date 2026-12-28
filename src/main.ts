@@ -72,6 +72,16 @@ async function boot() {
   };
   for (const e of ['pointerup', 'keydown'] as const) window.addEventListener(e, wake, { once: e === 'keydown', capture: true });
 
+  // a chairlift can go minutes without a touch: keep the screen on while riding
+  let lock: any = null, asking = false;
+  setInterval(async () => {
+    const want = !document.hidden && !g.paused && (g.scene === 'ride' || g.scene === 'lift'), wl = (navigator as any).wakeLock;
+    if (!wl || asking) return;
+    asking = true;
+    try { if (want && (!lock || lock.released)) lock = await wl.request('screen'); else if (!want && lock && !lock.released) await lock.release(); } catch { /* low battery or not allowed: the phone decides */ }
+    asking = false;
+  }, 3000);
+
   // paint the trail map while nobody is looking
   const step = paintMap(g.world), idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 60)), more = () => { if (!step()) idle(more); };
   idle(more);

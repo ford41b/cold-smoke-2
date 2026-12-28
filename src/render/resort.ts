@@ -408,8 +408,8 @@ export class ResortView {
     for (const [id, a, b, st] of [['woodsmoke', 120, 1250, 170], ['first_light', 200, 1500, 260], ['foundry', 60, 620, 180]] as const) {
       const t = this.w.trail(id);
       for (let d = a; d < Math.min(b, t.len - 40); d += st) {
-        const p = t.at(d, t.def.width / 2 + 3), y = this.w.heightAt(p.x, p.z), yaw = Math.atan2(-(-p.fz), -p.fx) + 0.25;
-        g.reset().move(p.x, y - 0.2, p.z).turn(yaw).paint(0xe6c04d, { snow: 0.6 }).push().move(0, 0.2, 0).box(1.1, 0.16, 1.7).pop().tube(0.09, 0.09, 1.7, 7, 0.3);
+        const p = t.at(d, t.def.width / 2 + 3), y = this.w.heightAt(p.x, p.z), yaw = Math.atan2(p.fz, p.fx) + 0.25; // across the run, a touch downhill
+        g.reset().move(p.x, y - 0.2, p.z).turn(-yaw).paint(0xe6c04d, { snow: 0.6 }).push().move(0, 0.2, 0).box(1.1, 0.16, 1.7).pop().tube(0.09, 0.09, 1.7, 7, 0.3);
         g.push().move(0, 2.1, 0).tilt(-1.0).paint(0x3c6e8c, { snow: 0.6 }).tube(0.5, 0.42, 1.1, 14, -0.5).paint(0xc9d2d6).tube(0.44, 0.44, 0.08, 14, 0.6).pop();
         this.guns.push({ x: p.x, y: y + 2.5, z: p.z, yaw });
         this.r.disc({ x: p.x, z: p.z, r: 0.6, y, h: 2.4 });
