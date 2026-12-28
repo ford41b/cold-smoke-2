@@ -335,3 +335,18 @@ canvas.map { display: block; width: 100%; height: 100%; touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .h-lean i { transform: translateX(44px); } .h-brake i { transform: translateY(44px); } .h-load i { transform: translateY(40px); } .h-spin i { transform: translateX(44px); } }
 
 .pickrow { box-shadow: inset 0 0 0 1.5px var(--paper-line); } .pickrow:focus-visible, .pickrow:active { box-shadow: inset 0 0 0 3px var(--rope); }
+
+/* ------------------------------------------- small phones and large text */
+.wordmark { white-space: nowrap; }
+.post .wordmark { font-size: min(4.4rem, 11.5vw, 19vh); }
+.report .tasks { overflow-y: auto; min-height: 3.2rem; overscroll-behavior: contain; }
+.locker .item > :last-child { min-width: 0; }
+@media (max-width: 740px) {
+  .lockbody.t-skills { width: 100%; }
+  .post .wordmark { font-size: min(3.4rem, 9.4vw); }
+}
+/* large text gets the room the scenery had */
+.locker .tabs, .big .locker .tabs { width: auto; } .big .lockbody { width: 88%; } .big .lockbody.t-skills { width: 100%; }
+.big .locker .item { flex-wrap: wrap; column-gap: .5rem; } .big .t-outfits { grid-template-columns: 1.25fr 1fr; }
+.big .facts { padding: .3rem 1rem; } .big .facts dd { font-size: 1.15rem; } .big .report header p { font-size: .85rem; }
+.big .post .wordmark { font-size: min(3rem, 9vw, 15vh); }

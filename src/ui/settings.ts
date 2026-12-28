@@ -89,5 +89,6 @@ export const settingsScreen: Maker = (m, first?: number) => {
 export function applyLook(s: { text: number; colorblind: boolean }) {
   document.documentElement.style.setProperty('--text', String(s.text));
   document.documentElement.classList.toggle('cb', s.colorblind);
+  document.documentElement.classList.toggle('big', s.text > 1.15);
 }
 void loadSave;

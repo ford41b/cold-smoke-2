@@ -45,6 +45,7 @@ async function boot() {
   const show = (p: number, what: string) => { shown = Math.max(shown, p); fill.style.transform = `scaleX(${shown.toFixed(3)})`; if (text.textContent !== what) text.textContent = what; };
   const S = g.save.settings;
   applyLook(S);
+  (window as any).applyLook = applyLook;
   await g.boot(QUALITY[(q.get('q') as 'high') || tier(S.quality)], q.has('gl'), show);
   const menu = new Menu(g, ui.menu);
   (window as any).menu = menu;
