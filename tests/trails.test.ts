@@ -4,6 +4,7 @@ import { loadWorld } from './helpers.ts';
 import { Autopilot } from '../src/sim/autopilot.ts';
 import { noInput, type Assist } from '../src/sim/params.ts';
 import { DT, RiderSim } from '../src/sim/rider.ts';
+import { wrapPi } from '../src/core/math.ts';
 import { SnowState } from '../src/world/snow.ts';
 
 const w = loadWorld();
@@ -66,5 +67,71 @@ describe('beginner mistakes', () => {
       if (falls[0] === 'edge') n++;
     }
     expect(n).toBeGreaterThan(3);
+  });
+});
+
+describe('getting going', () => {
+  it('pushes off from a standstill on the flat, even in deep snow', () => {
+    for (const powder of [0, 0.4]) {
+      const flat = Object.create(w) as typeof w, snow = new SnowState();
+      flat.heightAt = () => 1000;
+      flat.normalAt = (_x: number, _z: number, _r: number, n: any) => { n.x = 0; n.y = 1; n.z = 0; return n; };
+      const base = snow.surfaceAt.bind(snow);
+      snow.surfaceAt = ((a: any, b: number, c: number, o: any) => { base(a, b, c, o); o.powder = powder; return o; }) as any;
+      const r = new RiderSim(flat, snow), i = noInput();
+      r.place(w.trail('first_light').at(900, 0).x, w.trail('first_light').at(900, 0).z, 0, 0);
+      i.weight = 1;
+      for (let T = 0; T < 4; T += DT) r.step(i, DT);
+      expect(r.speed, `powder ${powder}`).toBeGreaterThan(0.8);
+    }
+  });
+});
+
+describe('steering', () => {
+  const spots: [string, number][] = [['first_light', 900], ['woodsmoke', 900], ['wide_open', 500], ['lantern', 700]];
+  /** degrees per second of real change of direction over the first second and a bit of a held lean */
+  const rate = (id: string, at: number, v: number, lean: number) => {
+    const { r } = rider(id, at, v), i = noInput();
+    for (let k = 0; k < 40; k++) r.step(i, DT);
+    i.lean = lean;
+    let last = r.velYaw(), tot = 0, k = 0;
+    for (; k < 170 && r.mode === 'snow'; k++) { r.step(i, DT); tot += wrapPi(r.velYaw() - last) * 57.3; last = r.velYaw(); }
+    return tot / (k * DT);
+  };
+  const mid = (v: number, lean: number) => spots.map(([id, at]) => rate(id, at, v, lean)).sort((a, b) => a - b)[2];
+  it('answers a light push at speed', () => {
+    expect(mid(12, 0.15)).toBeGreaterThan(5);
+    expect(mid(12, 0.3)).toBeGreaterThan(17);
+    expect(mid(12, 0.5)).toBeGreaterThan(33);
+    expect(mid(18, 0.5)).toBeGreaterThan(24);
+  });
+  it('is not twitchy off centre', () => { expect(mid(12, 0.15)).toBeLessThan(16); expect(mid(7, 0.15)).toBeLessThan(22); });
+  it('always turns harder when pushed harder', () => {
+    for (const v of [7, 12, 18]) for (const [id, at] of spots) {
+      const q = [0.15, 0.3, 0.5, 0.75, 1].map((l) => rate(id, at, v, l));
+      for (let k = 1; k < q.length; k++) expect(q[k], `${id} at ${v}: ${q.map((n) => n.toFixed(0))}`).toBeGreaterThan(q[k - 1] * 1.02);
+    }
+  });
+  it('a held turn settles across the hill instead of circling back up it', () => {
+    for (const [id, at] of spots) for (const lean of [-0.8, 0.8]) {
+      const { r } = rider(id, at, 9), i = noInput();
+      i.lean = lean;
+      let far = 0;
+      for (let T = 0; T < 5; T += DT) { r.step(i, DT); far = Math.max(far, Math.abs(wrapPi(r.yaw - Math.atan2(r.n.x, -r.n.z)))); }
+      expect(far, id).toBeGreaterThan(1.2);
+      expect(far, id).toBeLessThan(2.4);
+    }
+  });
+  it('legs soak up moguls so the board stays on the snow', () => {
+    const t = w.trail('cobblestone'), { r } = rider('cobblestone', 8, 5), ap = new Autopilot(w, t), i = noInput();
+    ap.avoid = true; ap.vmax = 12;
+    let air = 0, T = 0, at = 8;
+    while (at < t.len - 30 && T < 200) {
+      at = w.nearestOn(t, r.pos.x, r.pos.z, 120)?.s ?? at;
+      Object.assign(i, ap.update(r, DT)); i.pop = false; r.step(i, DT); T += DT;
+      if (r.mode === 'bail') { const q = t.at(at + 6, 0); r.place(q.x, q.z, Math.atan2(q.fx, -q.fz), 4); }
+      if (r.mode === 'air') air += DT;
+    }
+    expect(air / T).toBeLessThan(0.12);
   });
 });

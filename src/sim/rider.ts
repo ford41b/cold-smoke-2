@@ -295,12 +295,19 @@ export class RiderSim {
     // --- input shaping
     this.weight += (clamp(inp.weight, -1, 1) - this.weight) * damp(9, dt);
     const x = clamp(inp.lean, -1, 1);
-    let sx = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
-    // full assist will not let a held edge carry you round and back up the hill
+    const sx = x;
+    // a held turn comes round to a traverse and stays there on its edge, instead of circling back up the hill
     const fall = Math.hypot(n.x, n.z);
-    if (this.assist === 'full' && fall > 0.05) {
-      const off = wrapPi(this.yaw - Math.atan2(n.x, -n.z)) * Math.sign(sx);
-      if (off < 2.6) sx *= 1 - smooth(1.15, 1.7, off);
+    let hold90 = 1;
+    if (--this.hillT <= 0) {
+      this.hillT = 10;
+      w.normalAt(pos.x, pos.z, 5, this.hill);
+      this.inPipe = w.featuresAt(pos.x, pos.z).some((q) => q.kind === 'pipe');
+    }
+    const H = this.hill;
+    if (this.assist !== 'off' && !this.inPipe && Math.hypot(H.x, H.z) > 0.08) {
+      const off = wrapPi(this.yaw - Math.atan2(H.x, -H.z)) * Math.sign(sx), full = this.assist === 'full';
+      if (off < 2.9) hold90 = 1 - smooth(full ? 1.05 : 1.25, full ? 1.5 : 1.75, off);
     }
     if (Math.abs(x) > 0.25) this.lastSide = Math.sign(x);
 
@@ -320,12 +327,26 @@ export class RiderSim {
     const e = Math.abs(this.edge), es = Math.sign(this.edge) || 1;
 
     // --- yaw: sidecut + balance limited carve, foot steering when slow, tail slide to brake
-    const engage = smooth(0.04, 0.3, e);
+    const engage = smooth(0.02, 0.24, e);
     const kSide = (engage * (Math.sin(e) * 1.25 + 0.16) * (1 + 0.14 * clamp(this.weight, -0.5, 1))) / P.sidecut;
-    const kBal = (Math.max(4, N) * Math.tan(Math.min(e, 1.2)) * 1.02) / Math.max(4, v * v);
+    const kBal = (Math.max(4, N) * Math.tan(Math.min(e, 1.2)) * 1.7) / Math.max(4, v * v);
     const kap = kSide <= 1e-5 ? 0 : 1 / Math.cbrt(1 / kSide ** 3 + 1 / Math.max(1e-6, kBal) ** 3);
     const pivot = sx * lerp(2.5, 0.12, smooth(1.5, 11, v)) * smooth(0.1, 1.2, v + 0.35);
-    let om = es * kap * Math.max(0, vf) + pivot;
+    // --- lateral hold
+    const gx = G * n.y * n.x, gy = -G + G * n.y * n.y, gz = G * n.y * n.z; // gravity in the snow plane
+    const gLat = gx * r.x + gy * r.y + gz * r.z;
+    const gLon = gx * f.x + gy * f.y + gz * f.z;
+    const flat = 0.07 + 0.1 * S.powder * 2;
+    const hold = (flat + (0.12 + 2.55 * Math.pow(Math.sin(e), 0.92)) * S.grip * P.grip * smooth(0.02, 0.14, e)) * (1 + 0.12 * this.crouch);
+    const kin = flat + S.skid * (0.55 + 0.6 * Math.sin(Math.max(e, 0.2))) * smooth(0.02, 0.2, e), avs = Math.abs(vs);
+    // grip fades once the edge starts to slide
+    const left = Math.max(0, hold - kin) * Math.exp(-avs / 1.7);
+    // a rider feels for the grip and turns as hard as the snow will take. With no help you can overcook it
+    const ask = kap * Math.max(0, vf), spare = (this.assist === 'off' ? 1.12 * hold : 0.8 * (kin + left)) * Math.min(N, this.gn) + gLat * es;
+    let om = es * Math.min(ask, Math.max(ask * 0.2, spare / Math.max(1, vf))) + pivot;
+    om *= hold90;
+    // crawling across the hill with the thumb still over: let the nose drop so there is always a way to get going
+    om -= Math.sign(sx) * Math.min(1, Math.abs(sx) * 2) * 2.4 * (1 - hold90) * smooth(4.5, 1.5, v);
     // flat base wants to run with the snow
     om += slipAng * 3.2 * (1 - engage) * smooth(1, 6, v) * (1 - brakeIn);
     // washing out: let the board drift back toward the line instead of spinning broadside
@@ -363,15 +384,7 @@ export class RiderSim {
     this.yawRate += (om - this.yawRate) * damp(this.butterVel ? 22 : S.powder > 0.12 ? 10 : 15, dt);
     this.yaw = wrapPi(this.yaw + this.yawRate * dt);
 
-    // --- lateral hold
-    const gx = G * n.y * n.x, gy = -G + G * n.y * n.y, gz = G * n.y * n.z; // gravity in the snow plane
-    const gLat = gx * r.x + gy * r.y + gz * r.z;
-    const gLon = gx * f.x + gy * f.y + gz * f.z;
-    const flat = 0.07 + 0.1 * S.powder * 2;
-    const hold = (flat + (0.12 + 2.55 * Math.pow(Math.sin(e), 0.92)) * S.grip * P.grip * smooth(0.02, 0.14, e)) * (1 + 0.12 * this.crouch);
-    const kin = flat + S.skid * (0.55 + 0.6 * Math.sin(Math.max(e, 0.2))) * smooth(0.02, 0.2, e);
-    const avs = Math.abs(vs);
-    const mu = this.butterVel ? 0.06 : kin * (1 + 0.75 * brake) + Math.max(0, hold - kin) * Math.exp(-avs / 1.7);
+    const mu = this.butterVel ? 0.06 : kin * (1 + 1.5 * brake) + left;
     const want = vf * this.yawRate * (this.butterVel ? 0 : 1) - gLat - vs * 22;
     const cap = mu * N;
     const aLat = clamp(want, -cap, cap);
@@ -384,27 +397,31 @@ export class RiderSim {
     // powder: sink shrinks with speed (planing) and grows when you sit back or dive
     const plane = 1 / (1 + Math.pow((spd * P.float) / 5.2, 2));
     const back = smooth(0.35, 0.95, -this.weight) * (1 - brake * 0.4);
-    const nose = smooth(0.35, 0.95, this.weight);
+    const nose = smooth(0.35, 0.95, this.weight) * smooth(2, 6, spd);
     const sinkT = S.powder * clamp(0.12 + 0.9 * plane + 0.42 * back + 0.5 * nose - 0.1 * smooth(0.05, 0.35, -this.weight), 0.05, 1);
     this.sink += (sinkT - this.sink) * damp(7, dt);
     const pow = this.sink * (0.55 * spd + 0.9) + this.sink * this.sink * 9;
     const aLon = -(Math.sign(vf) || 0) * (muG * N + pow * 0.72 * (Math.abs(vf) / spd)) - drag * (vf / spd);
+    // a hard carve costs speed: that is how you slow down without skidding
+    const scrub = 0.13 * Math.max(0, Math.abs(aLat) - 5) * (this.braking ? 0 : 1);
     const aLatDrag = -drag * (vs / spd) - (vs / spd) * pow * 0.5;
 
     // --- integrate
-    let at = gLon + aLon;
+    let at = gLon + aLon - scrub * smooth(2, 6, vf);
     // full assist checks speed before a kicker so the landing is where you land
     // light does the same, later and softer, and lets go if you lean on the nose
     if (v > 6 && (this.assist === 'full' || (this.assist === 'light' && inp.weight < 0.5))) at -= this.checkSpeed(v) * smooth(0, 3, vf);
-    if (Math.abs(vf) < 0.12 && Math.abs(gLon) < muG * G * 1.4) { at = 0; vf = 0; }
     // skating on the flats
     this.skate = 0;
     // braked to a stop: stay put until the thumbs ask for something. Otherwise never strand anyone on a flat
     if (inp.weight < -0.5 && v < 1.6) this.rest = true;
     else if (v > 2.5 || inp.weight > 0.3 || Math.abs(inp.lean) > 0.3 && inp.weight > -0.4) this.rest = false;
-    if ((inp.weight > 0.35 || (!this.rest && inp.weight > -0.35)) && v < 3.6 && Math.abs(gLon) < 1.7 && Math.abs(vs) < 1) {
+    const push = (inp.weight > 0.35 || (!this.rest && inp.weight > -0.35)) && v < 3.6 && Math.abs(gLon) < 1.7 && Math.abs(vs) < 1;
+    if (!push && Math.abs(vf) < 0.12 && Math.abs(gLon) < muG * G * 1.4) { at = 0; vf = 0; }
+    if (push) {
       this.skate = 1;
-      at += 2.3 * (1 - v / 3.8) * (0.55 + 0.45 * Math.sin(this.time * 7));
+      // wading out of deep snow takes a bigger shove
+      at += (pow * 0.72 + muG * 6) * (1 - v / 3.8) + 2.3 * (1 - v / 3.8) * (0.55 + 0.45 * Math.sin(this.time * 7));
     }
     // working the terrain: extending through a hollow adds a little speed
     if (this.legVel > 0.4 && N > gN * 1.25 && v > 3) at += clamp(this.legVel, 0, 2.5) * (N / gN - 1.25) * 0.5;
@@ -482,13 +499,17 @@ export class RiderSim {
       this.leave(inp);
       return;
     }
-    if (this.leg > Math.max(L0 + 0.1, L_MAX - 0.02)) {
+    if (this.leg > Math.max(L0 + 0.1, L_MAX - 0.02) && !this.absorb()) {
       this.popped = false;
       this.leave(inp);
     }
     this.tryRail();
   }
 
+  /** the broad slope underfoot, ignoring bumps */
+  private hill: Vec3 = { x: 0, y: 1, z: 0 };
+  private hillT = 0;
+  private inPipe = false;
   private checkT = 0;
   private checkA = 0;
   private checkSpeed(v: number): number {
@@ -503,6 +524,28 @@ export class RiderSim {
       if (u > -46 && u < -1 && q < k.width && f.x * k.fx + f.z * k.fz > 0.7 && v > lim) this.checkA = Math.min(this.assist === 'full' ? 7.5 : 6, (v * v - lim * lim) / (2 * Math.max(2, -u - k.len * 0.4)));
     }
     return this.checkA;
+  }
+
+  /**
+   * Knees soak up anything small. If the snow falls away less than the legs can
+   * reach, the board follows it down and the rider keeps steering.
+   */
+  private absorb(): boolean {
+    const w = this.world, p = this.pos, v = this.vel, n = this.n, base = w.heightAt(p.x, p.z);
+    // things built to be jumped are there to be jumped
+    for (const f of w.featuresAt(p.x, p.z)) if (f.kind !== 'roller' && f.kind !== 'pillow') return false;
+    let gap = 0, t = 0.08;
+    for (; t <= 0.56; t += 0.08) {
+      const g = base + v.y * t - 0.5 * G * t * t - w.heightAt(p.x + v.x * t, p.z + v.z * t);
+      gap = Math.max(gap, g);
+      if (gap > 0.5) return false;
+      if (g <= 0) break;
+    }
+    if (t > 0.56) return false;
+    this.leg = L_MAX - 0.03;
+    const q = v.x * n.x + v.y * n.y + v.z * n.z;
+    if (q > 0) { v.x -= n.x * q; v.y -= n.y * q; v.z -= n.z * q; }
+    return true;
   }
 
   private leave(inp: RiderInput) {
@@ -750,8 +793,10 @@ export class RiderSim {
     }
     this.crouch = Math.max(this.crouch, clamp01(vn / 9));
     this.spinL = this.flipL = this.flip = this.spin = 0;
+    // a clean touchdown keeps the turn you came in with
+    const keep = grade === 'sketchy' || big ? 0.1 : 0.28;
     this.yawRate *= 0.2;
-    this.edge = clamp(this.edge, -0.1, 0.1);
+    this.edge = clamp(this.edge, -keep, keep);
     this.grab = 0;
     this.catchT = 0;
     this.fatigue = clamp01(this.fatigue + vn * 0.004);

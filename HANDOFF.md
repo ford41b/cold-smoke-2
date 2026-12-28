@@ -13,7 +13,7 @@ npm run dev        # live version, also reachable from a phone on the same Wi-Fi
 npm run build      # finished site in dist/
 npm run preview    # serve dist/ at http://localhost:4173
 npm run typecheck
-npm test           # 53 physics and trail tests, a few seconds
+npm test           # 59 physics and trail tests, a few seconds
 ```
 
 `dist/` is plain static files and works on any web host that uses https. Offline mode and installing need https.
@@ -26,6 +26,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | `node tests/e2e/layout.cjs` | Every screen fits small, notched and large-text phones |
 | `node tests/e2e/features.cjs` | Ghost links, clips, photo, lifts, collectibles, one-handed mode |
 | `node tests/e2e/events.cjs` | Contests, races and Line Hunter run to a result |
+| `node tests/e2e/rewind.cjs` | Rewind appears after crashes and big falls only, and lands you with room to stop |
 | `node tests/e2e/wild.cjs` | Avalanches, caves, storm-only runs, tilt steering |
 | `node tests/e2e/season.cjs 37` | A whole season without a crash, save survives a reload |
 | `node tests/e2e/scaler.cjs` | Quality settles on five modelled phones |

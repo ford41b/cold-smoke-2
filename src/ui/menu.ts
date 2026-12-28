@@ -150,7 +150,7 @@ export class Menu {
   /** Stopped on the hill for a while: offer a way to get going again. */
   private idle = 0;
   private pushOff(dt: number) {
-    const g = this.g, m = g.hero.sim, still = g.scene === 'ride' && !g.locked && !this.stack.length && !g.tut.on && !g.hero.ragOn && !g.events.con && m.mode === 'snow' && m.speed < 0.7 && !g.prompts.has('lift');
+    const g = this.g, m = g.hero.sim, still = g.scene === 'ride' && !g.locked && !this.stack.length && !g.tut.on && !g.hero.ragOn && !g.events.con && m.mode === 'snow' && m.speed < 0.7 && !g.prompts.has('lift') && !g.prompts.has('rewind');
     this.idle = still ? this.idle + dt : 0;
     const want = this.idle > 2.5;
     if (want === g.prompts.has('go')) return;

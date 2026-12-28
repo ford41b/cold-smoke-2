@@ -79,6 +79,13 @@ export class Hud {
     this.useOn = on ?? null;
     if (label) this.useBtn.replaceChildren(icon(ic), label);
   }
+  private spool: HTMLElement | null = null;
+  /** the tape is running backwards */
+  rewinding(on: boolean) {
+    this.spool?.remove();
+    this.spool = on ? div('spool board', icon('rewind'), 'Rewinding') : null;
+    if (this.spool) { this.spool.setAttribute('role', 'status'); this.el.parentElement!.append(this.spool); }
+  }
   pressUse(): boolean { if (!this.useOn || this.useBtn.hidden) return false; this.useOn(); return true; }
 
   private showTrick(t: Judged) {

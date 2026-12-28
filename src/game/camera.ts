@@ -65,7 +65,7 @@ export class GameCamera {
     const mode = a.ragOn && this.mode === 'helmet' ? 'chase' : this.mode;
     // heading follows the line of travel, not the nose of the board
     const vy = sp > 1.2 && !a.ragOn ? m.velYaw() : a.ragOn ? this.yaw : a.yaw;
-    this.yaw += wrapPi(vy - this.yaw) * k(a.ragOn ? 1 : lerp(1.6, 4.2, smooth(1, 14, sp)) * (m.mode === 'air' ? 0.55 : 1));
+    this.yaw += wrapPi(vy - this.yaw) * k(a.ragOn ? 1 : lerp(1.8, 5.2, smooth(1, 12, sp)) * (m.mode === 'air' ? 0.55 : 1));
     const air = m.mode === 'air' ? smooth(0.15, 0.8, m.airTime) : 0;
     this.wide += ((m.mode === 'air' && m.airTime + m.landT > 1 ? 1 : 0) - this.wide) * k(2.5);
     const shakeAmt = this.shake * (smooth(11, 30, sp) * 0.03 + m.chatter * 0.05 + (m.mode === 'snow' ? m.surf.rough * smooth(3, 14, sp) * 0.022 : 0));

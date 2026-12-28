@@ -9,7 +9,7 @@ import type { Outfit } from '../render/riderMesh.ts';
 import type { BoardArt } from '../render/boardArt.ts';
 
 export const FPS = 30;
-const RING = FPS * 13;
+const RING = FPS * 20;
 const MATS = NB + 1;
 const FI = MATS * 12 + 8;
 
@@ -38,14 +38,30 @@ export class Replay implements System {
     const on = g.judge.onTrick;
     g.judge.onTrick = (t) => { on(t); this.trick(t); };
     g.hooks.bail.push((cause, v) => { this.slamNow = { t: 0, spin: 0, v, h: 0, name: slamName(cause, v) }; });
-    g.hooks.getUp.push(() => {
-      const s = this.slamNow;
-      this.slamNow = null;
-      if (!s || s.t < 0.8) return;
-      const pts = Math.round(s.v * 14 + s.t * 60 + s.spin * 16 + s.h * 40);
-      this.cut('slam', s.name, pts, Math.min(5.2, s.t + 2.4), Math.min(4, s.t));
-    });
+    g.hooks.getUp.push(() => this.keepSlam());
     this.ready = this.load();
+  }
+
+  /** The tumble is over: keep it if it was a good one. */
+  keepSlam() {
+    const s = this.slamNow;
+    this.slamNow = null;
+    if (!s || s.t < 0.8) return;
+    const pts = Math.round(s.v * 14 + s.t * 60 + s.spin * 16 + s.h * 40);
+    this.cut('slam', s.name, pts, Math.min(5.2, s.t + 2.4), Math.min(4, s.t));
+  }
+  /** a copy of the last `sec` seconds, oldest first */
+  last(sec: number): Pick<Clip, 'pos' | 'data' | 'n'> {
+    const n = Math.min(this.count, Math.round(sec * FPS)), pos = new Float32Array(n * 3), data = new Int16Array(n * FI), s = this.head - n;
+    for (let i = 0; i < n; i++) { const j = (s + i + RING) % RING; pos.set(this.pos.subarray(j * 3, j * 3 + 3), i * 3); data.set(this.data.subarray(j * FI, j * FI + FI), i * FI); }
+    return { pos, data, n };
+  }
+  /** forget the last `sec` seconds: they did not happen */
+  drop(sec: number) {
+    const n = Math.min(this.count, Math.round(sec * FPS));
+    this.head = (this.head - n + RING) % RING;
+    this.count -= n;
+    this.pending = null;
   }
 
   // ------------------------------------------------------------- recording
@@ -166,7 +182,7 @@ export class Replay implements System {
     this.frame(c, 0);
     this.cam(0);
   }
-  private frame(c: Clip, t: number) {
+  frame(c: Pick<Clip, 'pos' | 'data' | 'n'>, t: number, quiet = false) {
     const h = this.g.hero, f = clamp(t * FPS, 0, c.n - 1.001), i = Math.floor(f), u = f - i, A = i * FI, B = A + FI, D = c.data, m = h.sim, M = h.mesh;
     const P = (k: number) => lerp(c.pos[i * 3 + k], c.pos[i * 3 + 3 + k], u);
     const x = P(0), y = P(1), z = P(2);
@@ -188,7 +204,7 @@ export class Replay implements System {
     h.fwd.set(Math.sin(m.yaw), 0, -Math.cos(m.yaw)); h.up.set(0, 1, 0);
     M.dust.value = S(7);
     M.commit();
-    if (md === 2 && y - gy < 0.7 && m.speed > 2 && Math.random() < 0.6) h.burst(this.g.spray, x, gy, z, 1.4, 0.8, 3);
+    if (!quiet && md === 2 && y - gy < 0.7 && m.speed > 2 && Math.random() < 0.6) h.burst(this.g.spray, x, gy, z, 1.4, 0.8, 3);
   }
   private puppet() {
     const P = this.playing;

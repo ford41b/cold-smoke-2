@@ -19,6 +19,7 @@ import { Scout } from './scout.ts';
 import { Social } from './social.ts';
 import { Avalanche } from './avalanche.ts';
 import { Tutorial } from './tutorial.ts';
+import { Rewind } from './rewind.ts';
 import { Photo } from './photo.ts';
 import { levelFor } from './content.ts';
 import { Resort, inCave } from '../world/resort.ts';
@@ -73,6 +74,7 @@ export class Game {
   slide!: Avalanche;
   tut!: Tutorial;
   photo!: Photo;
+  rewind!: Rewind;
   /** pin the weather for replays and contests */
   wxHold: Partial<Weather> | null = null;
   resort!: Resort;
@@ -152,7 +154,8 @@ export class Game {
     this.slide = new Avalanche(this);
     this.tut = new Tutorial(this);
     this.photo = new Photo(this);
-    this.systems.push(this.crowd, this.events, this.scout, this.social, this.slide, this.tut);
+    this.rewind = new Rewind(this);
+    this.systems.push(this.crowd, this.events, this.scout, this.social, this.slide, this.tut, this.rewind);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
