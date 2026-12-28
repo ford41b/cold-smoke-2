@@ -1,0 +1,25 @@
+{
+  "name": "cold-smoke",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cold Smoke - a snowboarding sim for phone browsers",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build && node tools/build-sw.mjs",
+    "preview": "vite preview --host --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bake": "node tools/bake-world.mjs && node tools/bake-rider.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
