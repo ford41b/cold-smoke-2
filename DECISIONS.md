@@ -31,6 +31,16 @@ Choices made while building, with the reason. Newest thinking wins where two ent
 - **The camera is locked behind you.** It follows your line of travel closely in turns, jumps and crashes, always centred, and never dodges: branches between it and you thin out so you can always see yourself. Filmer and helmet views are only in Settings (or C on a keyboard); the two-finger tap that switched views is off by default because two busy thumbs set it off by accident.
 - **Rewind is only offered after a crash or a fall of 6 m or more** off something that is not a built jump. It goes back at least 2 seconds and 12 m (30 m for a cliff) and resumes at 30 km/h or less. Points and time from the undone part go too; the crash still counts against "no bails" goals. Not available in contests, races, the lesson, or an avalanche.
 
+## Cliff tape
+- **"Deadly" is measured, not guessed.** Ten riders are sent over every lip beside every run at 40 to 70 km/h. If at least three in four of the real falls end in a crash, that edge gets tape. That came to 34 stretches, about 11 km, on 13 runs.
+- **It stands 6.8 m back from the lip and up to 11 m on fast sections.** On narrow ridges it gives up some of that, never below about 6 m, so there is still a run to ride.
+- **Never on anything meant to be ridden:** built drops, pillows, Line Hunter lines and other runs are excluded. Side hits that stood at a cliff edge moved inside the tape.
+- **Orange now means one thing.** The old orange corner ropes are gone, and storm-closure ropes are blue with red discs.
+- **It holds a lean and lets go of a hit.** Closing on it slower than about 9 km/h bends it; faster snaps it and costs a few km/h at most.
+- **"Storm reset" means the morning of a storm day or a powder day.** Until then a tear is saved, even if you close the game.
+- **A ghost's tears last for that race only,** so racing one never leaves your own hill damaged. Rivals and crashes tear it for real. Other guests turn before it.
+- **It has dark slanted bars, flying tails and dark-banded canes** so it does not rely on colour, and storm haze hides it less than other things.
+
 ## Look
 - **WebGPU first, WebGL2 fallback,** same shaders for both (three.js node materials).
 - **No downloaded textures or models.** Snow, rock, bark, faces, clothes and board art are generated on the phone at start-up. That keeps the first load at 3.6 MB.

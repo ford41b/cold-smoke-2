@@ -7,6 +7,7 @@ import { newSurface, type SnowState, type Surface } from '../world/snow.ts';
 import { clamp, clamp01, damp, lerp, smooth, wrapPi, DEG } from '../core/math.ts';
 import { BASE_PARAMS, type Assist, type RiderInput, type RiderParams } from './params.ts';
 import { WORLD } from '../world/layout.ts';
+import { newHold, type TapeField } from './tape.ts';
 
 export const DT = 1 / 120;
 const G = 9.81;
@@ -43,6 +44,8 @@ export interface RiderEvents {
   onNearMiss?(d: number, speed: number): void;
   onEdgeCatch?(saved: boolean): void;
   onWall?(speed: number): void;
+  /** cliff tape: leaned on, or gone through at this speed */
+  onTape?(snapped: boolean, speed: number): void;
 }
 
 export interface Vec3 {
@@ -65,6 +68,8 @@ export class RiderSim {
   assist: Assist = 'light';
   ev: RiderEvents = {};
   obstacles: Obstacles | null = null;
+  tape: TapeField | null = null;
+  tapeHold = newHold();
 
   mode: Mode = 'snow';
   /** board contact point */
@@ -190,6 +195,7 @@ export class RiderSim {
     this.butterSpin = this.butterVel = 0;
     this.speed = speed;
     this.trees.clear();
+    this.tapeHold.p = -1;
   }
 
   /** unit board heading projected on the snow */
@@ -228,6 +234,10 @@ export class RiderSim {
     else if (this.mode === 'rail') this.railStep(inp, dt);
     this.speed = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
     if ((this.mode as Mode) !== 'bail') this.collide();
+    if (this.tape && ((this.mode as Mode) === 'snow' || (this.mode as Mode) === 'air')) {
+      const k = this.tape.touch(this.tapeHold, this.pos.x, this.pos.z, this.mode === 'air' ? this.heightAbove : 0, this.vel, dt);
+      if (k) this.ev.onTape?.(k === 'snap', this.speed);
+    }
     this.border();
   }
 

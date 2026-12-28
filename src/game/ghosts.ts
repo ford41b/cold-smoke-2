@@ -8,6 +8,23 @@ const HZ = 5;
 export interface Ghost { id: string; who: string; time: number; jacket: number; pants: number; b: Uint8Array }
 /** 7 bytes a sample: dx, dz (dm), height above snow, yaw, edge, flip, flags */
 const S = 7;
+/** tape it tore: hundredths of a second, panel, hundredths along, way */
+export type Cut = [number, number, number, number];
+const END = 0xc7; // no sample can finish on this byte
+/**
+ * A run that went through cliff tape carries the tears after its samples: five
+ * bytes each, then a check on where the tape was strung, a count and END.
+ */
+function pack(cuts: Cut[], rev: number): number[] {
+  return [...cuts.slice(0, 60).flatMap(([t, id, u, out]) => [t & 255, t >> 8, id & 255, id >> 8, u | (out < 0 ? 128 : 0)]), rev & 255, rev >> 8, Math.min(60, cuts.length), END];
+}
+export function unpack(b: Uint8Array): { n: number; rev: number; cuts: Cut[] | null } {
+  const L = b.length, c = b[L - 2], end = L - 4 - c * 5;
+  if (b[L - 1] !== END || c > 60 || end < 4 || (end - 4) % S) return { n: (L - 4) / S, rev: -1, cuts: null };
+  const cuts: Cut[] = [];
+  for (let i = end; i < L - 4; i += 5) cuts.push([b[i] | (b[i + 1] << 8), b[i + 2] | (b[i + 3] << 8), b[i + 4] & 127, b[i + 4] & 128 ? -1 : 1]);
+  return { n: (end - 4) / S, rev: b[L - 4] | (b[L - 3] << 8), cuts };
+}
 
 export class GhostRecorder {
   private b: number[] = [];
@@ -16,7 +33,8 @@ export class GhostRecorder {
   private lz = 0;
   x0 = 0;
   z0 = 0;
-  start(g: Game) { this.b = []; this.acc = 1; this.x0 = this.lx = Math.round(g.hero.pos.x * 10); this.z0 = this.lz = Math.round(g.hero.pos.z * 10); }
+  cuts: Cut[] = [];
+  start(g: Game) { this.b = []; this.cuts = []; this.acc = 1; this.x0 = this.lx = Math.round(g.hero.pos.x * 10); this.z0 = this.lz = Math.round(g.hero.pos.z * 10); }
   step(g: Game, dt: number) {
     this.acc += dt * HZ;
     if (this.acc < 1 || this.b.length > S * HZ * 420) return;
@@ -28,7 +46,10 @@ export class GhostRecorder {
   }
   done(g: Game, id: string, time: number): Ghost {
     const head = [this.x0 & 255, this.x0 >> 8, this.z0 & 255, this.z0 >> 8];
-    return { id, who: g.save.name, time, jacket: g.save.outfit.jacket, pants: g.save.outfit.pants, b: Uint8Array.from([...head, ...this.b]) };
+    const b = [...head, ...this.b];
+    // also when it slipped through a gap: whoever races it has whole tape there, and it should stay whole
+    if (this.cuts.length || g.tape.crosses(b)) b.push(...pack(this.cuts, g.tape.mark));
+    return { id, who: g.save.name, time, jacket: g.save.outfit.jacket, pants: g.save.outfit.pants, b: Uint8Array.from(b) };
   }
 }
 
@@ -47,14 +68,38 @@ export async function decodeGhost(s: string): Promise<Ghost | null> {
   try {
     const p = s.split('~');
     if (p.length !== 7) return null;
-    const raw = un64(p[6]), b = p[5] === 'z' ? await pipe(raw, 'D') : raw, time = parseInt(p[2], 36) / 100;
-    if (b.length < 4 + S * 4 || (b.length - 4) % S || b.length > 20000 || !(time > 1 && time < 3600)) return null;
+    const raw = un64(p[6]), b = p[5] === 'z' ? await pipe(raw, 'D') : raw, time = parseInt(p[2], 36) / 100, { n } = unpack(b);
+    if (n < 4 || n % 1 || b.length > 20000 || !(time > 1 && time < 3600)) return null;
     // a name is only ever shown as text
     return { id: p[0].replace(/[^a-z_0-9]/g, ''), who: decodeURIComponent(p[1]).replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 18) || 'A friend', time, jacket: parseInt(p[3], 36) & 0xffffff, pants: parseInt(p[4], 36) & 0xffffff, b };
   } catch { return null; }
 }
 export function saveGhost(g: Ghost) { try { localStorage.setItem('coldsmoke.ghost.' + g.id, JSON.stringify({ ...g, b: b64(g.b) })); } catch { /* full: the time still counts */ } }
 export function loadGhost(id: string): Ghost | null { try { const s = localStorage.getItem('coldsmoke.ghost.' + id); if (!s) return null; const o = JSON.parse(s); return { ...o, b: un64(o.b) }; } catch { return null; } }
+
+/** positions out of the samples */
+function points(b: ArrayLike<number>, n: number): { X: Float32Array; Z: Float32Array } {
+  const X = new Float32Array(n), Z = new Float32Array(n);
+  let x = b[0] | (b[1] << 8), z = b[2] | (b[3] << 8);
+  for (let i = 0; i < n; i++) { x += b[4 + i * S] - 128; z += b[5 + i * S] - 128; X[i] = x / 10; Z[i] = z / 10; }
+  return { X, Z };
+}
+/** a curve through the samples */
+function curve(P: Float32Array, i: number, u: number): number {
+  const n = P.length, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[Math.min(n - 1, i + 1)], p3 = P[Math.min(n - 1, i + 2)];
+  return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+}
+/** where a run was at a time, without a body to move */
+export function pathOf(b: ArrayLike<number>, n: number): { secs: number; at: (t: number, o: { x: number; z: number; up: number }) => void } {
+  const { X, Z } = points(b, n);
+  return {
+    secs: (n - 1) / HZ,
+    at: (t, o) => {
+      const f = clamp(t * HZ, 0, n - 1.001), i = Math.floor(f), u = f - i;
+      o.x = curve(X, i, u); o.z = curve(Z, i, u); o.up = b[10 + i * S] & 1 ? lerp(b[6 + i * S], b[13 + i * S], u) / 10 : 0;
+    },
+  };
+}
 
 export class GhostRider {
   g: Game;
@@ -70,10 +115,8 @@ export class GhostRider {
     this.d = d;
     this.a = new Actor(g.world, g.snow, { outfit: { ...g.save.outfit, jacket: d.jacket, pants: d.pants, accent: 0xffffff }, art: { seed: 3, style: 7, a: d.jacket, b: 0xffffff, c: 0xffffff, brand: '' } }, 0.62);
     this.a.tracksOn = false;
-    this.n = (d.b.length - 4) / S;
-    this.X = new Float32Array(this.n); this.Z = new Float32Array(this.n);
-    let x = d.b[0] | (d.b[1] << 8), z = d.b[2] | (d.b[3] << 8);
-    for (let i = 0; i < this.n; i++) { x += d.b[4 + i * S] - 128; z += d.b[5 + i * S] - 128; this.X[i] = x / 10; this.Z[i] = z / 10; }
+    this.n = unpack(d.b).n;
+    ({ X: this.X, Z: this.Z } = points(d.b, this.n));
     g.eng.scene.add(this.a.mesh.group);
     this.set(0, 0);
   }
@@ -82,9 +125,7 @@ export class GhostRider {
   set(t: number, dt: number) {
     this.t = t;
     const f = clamp(t * HZ, 0, this.n - 1.001), i = Math.floor(f), u = f - i, b = this.d.b, A = 4 + i * S, B = A + S, m = this.a.sim, w = this.g.world, tau = Math.PI * 2;
-    // smooth through the samples
-    const cr = (P: Float32Array) => { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[Math.min(this.n - 1, i + 1)], p3 = P[Math.min(this.n - 1, i + 2)]; return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u); };
-    const x = cr(this.X), z = cr(this.Z), ya = (b[A + 3] / 255) * tau, yb = (b[B + 3] / 255) * tau, fl = (b[A + 5] / 255) * tau, fb = (b[B + 5] / 255) * tau, flags = b[A + 6];
+    const x = curve(this.X, i, u), z = curve(this.Z, i, u), ya = (b[A + 3] / 255) * tau, yb = (b[B + 3] / 255) * tau, fl = (b[A + 5] / 255) * tau, fb = (b[B + 5] / 255) * tau, flags = b[A + 6];
     const j = Math.min(this.n - 1, i + 1);
     m.pos.x = x; m.pos.z = z; m.pos.y = w.heightAt(x, z) + lerp(b[A + 2], b[B + 2], u) / 10;
     m.vel.x = (this.X[j] - this.X[i]) * HZ; m.vel.z = (this.Z[j] - this.Z[i]) * HZ; m.vel.y = 0;

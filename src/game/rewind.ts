@@ -15,7 +15,7 @@ export class Rewind implements System {
   private g: Game;
   private marks: Mark[] = [];
   /** seconds actually ridden: the same clock the replay ring runs on */
-  private t = 0;
+  t = 0;
   private acc = 0;
   private takeT = 0;
   private landT = -9;
@@ -123,7 +123,9 @@ export class Rewind implements System {
   private pose() {
     const s = this.spool;
     if (!s) return;
-    this.g.replay.frame(s.clip, (1 - smooth(0, 1, s.k)) * ((s.clip.n - 1) / 30), true);
+    const left = 1 - smooth(0, 1, s.k);
+    this.g.replay.frame(s.clip, left * ((s.clip.n - 1) / 30), true);
+    this.g.tape.scrub(this.to!.t + (this.t - this.to!.t) * left);
     this.g.hero.sim.mode = 'air'; // no spray and no fresh tracks on the way back
   }
   private look(real: number) {
@@ -144,6 +146,7 @@ export class Rewind implements System {
     const g = this.g;
     if (this.spool) { g.hero.puppet = null; if (g.camera === this.spool.mine) g.camera = this.spool.cam; }
     this.spool = this.to = null;
+    g.tape.scrub();
     this.marks.length = 0;
     g.hud.rewinding(false);
   }
@@ -157,6 +160,7 @@ export class Rewind implements System {
     if (s) g.camera = s.cam;
     g.replay.drop(this.t - k.t);
     this.t = k.t;
+    g.tape.undo(k.t);
     while (this.marks.length && this.marks[this.marks.length - 1].t > k.t) this.marks.pop();
     this.landT = -9; this.air = false;
     g.scene = 'ride';

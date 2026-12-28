@@ -263,12 +263,13 @@ export class ResortView {
   }
 
   // ------------------------------------------------------------- rope lines
+  /** closed runs: blue rope and red discs. Orange belongs to the cliff tape */
   private ropes() {
     const mk = (pts: [number, number][], closed: boolean) => {
       const g = new THREE.Group(), s = new Solid(), line: { x: number; y: number; z: number }[] = [];
       pts.forEach(([x, z], i) => {
         const y = this.w.heightAt(x, z);
-        s.reset().move(x, y - 0.4, z).tilt(0.03 * ((i % 3) - 1), 0.04 * ((i % 2) - 0.5)).paint(0xc9a75c, { snow: 0.3 }).tube(0.022, 0.018, 2.3, 5).push().move(0, 1.75, 0).paint(0xe8641b, { snow: 0 }).tube(0.03, 0.03, 0.4, 5).pop();
+        s.reset().move(x, y - 0.4, z).tilt(0.03 * ((i % 3) - 1), 0.04 * ((i % 2) - 0.5)).paint(0xc9a75c, { snow: 0.3 }).tube(0.022, 0.018, 2.3, 5).push().move(0, 1.75, 0).paint(0x23408c, { snow: 0 }).tube(0.03, 0.03, 0.4, 5).pop();
         if (i) { const p = line[line.length - 1]; for (let k = 1; k < 4; k++) { const t = k / 4; line.push({ x: lerp(p.x, x, t), y: lerp(p.y, y + 1.15, t) - Math.sin(t * Math.PI) * 0.13, z: lerp(p.z, z, t) }); } }
         line.push({ x, y: y + 1.15, z });
       });
@@ -279,7 +280,7 @@ export class ResortView {
       }
       const m = new THREE.Mesh(s.build(o), solid());
       m.position.set(o.x, o.y, o.z);
-      g.add(m, cable([line], 0.014, 0xe05a12));
+      g.add(m, cable([line], 0.014, 0x23408c));
       this.group.add(g);
       this.lod.push({ o: g, x: o.x, z: o.z, r: 480 });
       return g;

@@ -62,6 +62,15 @@ export class Actor {
     this.mesh = new RiderMesh(o, ghost);
     this.rag = new Ragdoll(world);
     this.hq = o.hero ? 1 : 0.4;
+    // a tumbling body meets the cliff tape the same way a rider does
+    this.rag.pre = (h) => {
+      const T = this.sim.tape, p = this.rag.p, q = this.rag.q;
+      if (!T) return;
+      const v = { x: (p[0] - q[0]) * 120, z: (p[2] - q[2]) * 120 }, ox = v.x, oz = v.z;
+      const k = T.touch(this.sim.tapeHold, p[0], p[2], Math.max(0, p[1] - world.heightAt(p[0], p[2]) - 0.6), v, h);
+      if (v.x !== ox || v.z !== oz) this.rag.shove(v.x - ox, v.z - oz);
+      if (k) this.sim.ev.onTape?.(k === 'snap', this.rag.speed);
+    };
   }
 
   place(x: number, z: number, yaw: number, speed = 0) {

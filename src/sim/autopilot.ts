@@ -3,6 +3,7 @@
 import { TREE_CELL, type Tree, type TrailLine, type World } from '../world/world.ts';
 import { clamp, wrapPi, smooth } from '../core/math.ts';
 import { noInput, type RiderInput } from './params.ts';
+import { tapeOff } from '../world/tape.ts';
 import type { RiderSim } from './rider.ts';
 
 export class Autopilot {
@@ -24,6 +25,7 @@ export class Autopilot {
   private world: World;
   private pre = 0;
   private slow = false;
+  private wide = false;
   constructor(world: World, trail: TrailLine) {
     this.world = world;
     this.trail = trail;
@@ -36,12 +38,19 @@ export class Autopilot {
       this.tick = 4;
       const hit = this.world.nearestOn(t, r.pos.x, r.pos.z, 90);
       if (hit && hit.s > this.s - 30) this.s = hit.s;
+      // running wide at the cliff tape: check speed now, not at the edge
+      this.wide = false;
+      if (hit) {
+        const p = t.at(hit.s), side = Math.sign(hit.off) || 1, out = (-r.vel.x * p.fz + r.vel.z * p.fx) * side;
+        this.wide = out > 0.5 && Math.abs(hit.off) + out * 0.9 > tapeOff(t.def.id, side, hit.s + 6, 10) - 1;
+      }
     }
     if (r.mode !== 'snow') { inp.crouch = r.mode === 'air' ? 0.25 : 0.3; inp.lean = 0; inp.weight = 0; return inp; }
     const v = Math.hypot(r.vel.x, r.vel.z);
     const la = clamp(v * 0.95, 7, 26);
     const sT = Math.min(t.len, this.s + la);
-    const off = this.offset + Math.sin((sT / this.wave) * Math.PI * 2 + this.phase) * this.amp;
+    // inside the tape, with room to finish the turn
+    const id = t.def.id, lo = tapeOff(id, -1, sT, 15), hi = tapeOff(id, 1, sT, 15), off = this.wide ? 0 : clamp(this.offset + Math.sin((sT / this.wave) * Math.PI * 2 + this.phase) * this.amp, 3.6 - lo, hi - 3.6);
     const p = t.at(sT, off);
     const dx = p.x - r.pos.x, dz = p.z - r.pos.z, d = Math.hypot(dx, dz) || 1;
     const want = Math.atan2(dx, -dz);
@@ -54,10 +63,10 @@ export class Autopilot {
     inp.lean += (clamp(x, -1, 1) - inp.lean) * clamp(dt * 9, 0, 1);
     if (Math.abs(al) > 1.5) inp.lean = Math.sign(al);
     // speed control
-    const over = v - this.vmax;
+    const over = v - Math.min(this.vmax, 8 + Math.min(lo, hi));
     // brake and mean it, rather than dabbing at the limit
     this.slow = over > 2 || (this.slow && over > -1.5);
-    inp.weight = this.slow ? -clamp(0.8 + over * 0.12, 0.8, 1) : v < 2.5 ? 1 : 0;
+    inp.weight = this.wide && v > 11 ? -0.85 : this.slow ? -clamp(0.8 + over * 0.12, 0.8, 1) : v < 2.5 ? 1 : 0;
     inp.crouch = over < -5 ? 0.7 : 0.15 + 0.25 * smooth(0.2, 0.8, Math.abs(inp.lean));
     if (this.jump) {
       // load on the ramp, release at the lip

@@ -1,8 +1,7 @@
 // Where the man-made things stand: buildings, towers, signs, ropes, parked
 // machines. Pure data plus the collision lookup the board uses.
-import { LAKE, type Rating } from './layout.ts';
+import { type Rating } from './layout.ts';
 import type { World, TrailLine } from './world.ts';
-import { mulberry32 } from '../core/noise.ts';
 
 export type BuildKind = 'lodge' | 'shop' | 'chalet' | 'cafe' | 'patrol' | 'hut' | 'yurt' | 'school' | 'midlodge' | 'hangar';
 export interface Building { id: string; kind: BuildKind; name: string; x: number; z: number; yaw: number; w: number; d: number; h: number; wall: number; roof: number; pitch: number; sign?: string }
@@ -148,20 +147,5 @@ export class Resort {
       this.ropes.push({ id: t.def.id, pts, storm });
     };
     for (const t of w.trails) if (t.def.stormOnly) across(t, 26, t.def.id);
-    // catch lines on the outside of cat-track corners and above steep edges
-    const rnd = mulberry32(88);
-    for (const t of w.trails) {
-      if (!t.def.grade || t.def.rating === 'park' || t.def.id === 'cub_meadow') continue;
-      let run: [number, number][] = [];
-      const flush = () => { if (run.length > 3) this.ropes.push({ id: t.def.id + '_edge', pts: run }); run = []; };
-      for (let s = 60; s < t.len - 40; s += 7) {
-        const k = t.curvature(s), side = -Math.sign(k), q = t.at(s, side * (t.def.width / 2 + 2.4)), o = t.at(s, side * (t.def.width / 2 + 26));
-        const fall = w.baseH(q.x, q.z) - w.baseH(o.x, o.z);
-        if (Math.abs(k) > 0.0055 && fall > 8.5 && w.treeDensity(q.x, q.z) < 0.5 && run.length < 16) run.push([q.x, q.z]); else flush();
-      }
-      flush();
-      void rnd;
-    }
-    void LAKE;
   }
 }

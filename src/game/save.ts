@@ -62,6 +62,9 @@ export interface Save {
   stats: Record<string, number>;
   tutorial: boolean;
   seasonsDone: number;
+  /** cliff tape torn since the last storm, and the day that was settled */
+  tape: { rev: string; torn: number[] };
+  tapeDay: string;
   settings: Settings;
 }
 
@@ -71,7 +74,7 @@ export const newSave = (): Save => ({
   v: 1, seed: Math.floor(Math.random() * 1e6), name: 'Local', day: 1, hour: 8.5, xp: 0, cash: 120, rep: 0, skills: {}, craft: { freestyle: 0, freeride: 0, racing: 0 }, spent: { freestyle: 0, freeride: 0, racing: 0 },
   gear: { board: 'rental', boots: 'rental', bindings: 'rental', wax: 'universal' }, owned: ['rental', 'universal', 'fit_house'], outfit: { ...DEFAULT_OUTFIT }, outfitId: 'fit_house', art: { ...DEFAULT_ART }, arts: {},
   lifts: ['carpet', 'hearth_quad', 'tbar'], trails: {}, explored: '', found: [], spotted: [], lines: {}, pins: [], at: '', daily: { day: 0, prog: [0, 0, 0], done: [false, false, false] }, events: {}, sponsors: {}, rivals: {},
-  tour: { stop: 0, points: {}, done: false }, flags: ['camBehind'], best: {}, stats: {}, tutorial: false, seasonsDone: 0,
+  tour: { stop: 0, points: {}, done: false }, flags: ['camBehind'], best: {}, stats: {}, tutorial: false, seasonsDone: 0, tape: { rev: '', torn: [] }, tapeDay: '',
   settings: { input: defaultInputSettings(), assist: 'light', quality: 'auto', fps: 60, master: 0.9, sfx: 0.9, music: 0.6, haptics: true, shake: 1, text: 1, colorblind: false, subtitles: true, goofy: false, units: 'metric', hud: true, meter: false, camera: 'chase' },
 });
 

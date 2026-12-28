@@ -10,7 +10,8 @@
     "preview": "vite preview --host --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "bake": "node tools/bake-world.mjs && node tools/bake-rider.mjs"
+    "bake": "node tools/bake-world.mjs && node tools/bake-tape.ts && node tools/bake-rider.mjs",
+    "bake:tape": "node tools/bake-tape.ts"
   },
   "dependencies": {
     "three": "^0.188.0"

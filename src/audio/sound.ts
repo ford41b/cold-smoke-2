@@ -237,6 +237,18 @@ export class Sound {
     this.tone('triangle', 240, 110, 0.6 * v, 0.001, 0.12);
     this.noise(this.white, 'bandpass', 1100, 500, 2, 0.4 * v, 0.001, 0.06);
   }
+  /** cliff tape: a rattle of canes and plastic, or the crack and rip of it going */
+  tape(snap: boolean, g = 1) {
+    if (!this.ctx || g <= 0) return;
+    if (snap) {
+      this.noise(this.white, 'highpass', 5200, 2400, 0.7, 0.55 * g, 0.001, 0.045);
+      this.noise(this.white, 'bandpass', 2600, 5200, 1.2, 0.4 * g, 0.012, 0.19, 0.012);
+      this.tone('triangle', 640, 210, 0.16 * g, 0.001, 0.07);
+    } else this.noise(this.white, 'bandpass', 3000, 4200, 1.6, 0.13 * g, 0.012, 0.12);
+    for (let i = 0; i < (snap ? 5 : 4); i++) { const at = 0.01 + i * (0.035 + Math.random() * 0.03), f = 760 + Math.random() * 520; this.tone('triangle', f, f * 0.7, 0.09 * g * (1 - i * 0.17), 0.001, 0.03, at); this.noise(this.white, 'bandpass', 1900, 1200, 4, 0.12 * g * (1 - i * 0.17), 0.001, 0.018, at); }
+  }
+  /** one clap of a loose strip */
+  flap(g = 1) { if (this.ctx) this.noise(this.white, 'bandpass', 2100 + Math.random() * 1600, 1500, 1.8, 0.03 + 0.09 * g, 0.003, 0.028); }
   whoosh(g = 1, pan = 0) {
     if (this.ctx) this.noise(this.pink, 'bandpass', 500, 1900, 1.1, 0.5 * g, 0.09, 0.2, 0, this.sfx, pan);
   }

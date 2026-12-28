@@ -221,7 +221,7 @@ export class Events implements System {
       const who = solo ? [rival(o.duel!)] : [...RIVALS].sort((a, b) => hash(a.id, seed) - hash(b.id, seed)).slice(0, 3), wide = t.def.width >= 28;
       for (const [i, r] of who.entries()) {
         const a = new Actor(g.world, g.snow, { outfit: { ...g.hero.mesh.outfit, ...r.o }, art: r.art }), ap = new Autopilot(g.world, t);
-        a.sim.assist = 'full';
+        a.sim.assist = 'full'; g.tape.join(a);
         ap.jump = t.def.id === 'rattler';
         ap.avoid = !t.def.grade;
         ap.offset = (i < 1 ? -1.5 : i) * (wide ? 4.5 : 2.1);

@@ -20,6 +20,7 @@ import { Social } from './social.ts';
 import { Avalanche } from './avalanche.ts';
 import { Tutorial } from './tutorial.ts';
 import { Rewind } from './rewind.ts';
+import { CliffTape } from './tape.ts';
 import { Photo } from './photo.ts';
 import { levelFor } from './content.ts';
 import { Resort, inCave } from '../world/resort.ts';
@@ -75,6 +76,7 @@ export class Game {
   tut!: Tutorial;
   photo!: Photo;
   rewind!: Rewind;
+  tape!: CliffTape;
   /** pin the weather for replays and contests */
   wxHold: Partial<Weather> | null = null;
   resort!: Resort;
@@ -155,7 +157,8 @@ export class Game {
     this.tut = new Tutorial(this);
     this.photo = new Photo(this);
     this.rewind = new Rewind(this);
-    this.systems.push(this.crowd, this.events, this.scout, this.social, this.slide, this.tut, this.rewind);
+    this.tape = new CliffTape(this, q.name === 'low' ? 90 : 150);
+    this.systems.push(this.crowd, this.events, this.scout, this.social, this.slide, this.tut, this.rewind, this.tape);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
@@ -444,6 +447,7 @@ export class Game {
     this.flakes.set(this.wx.snow * (1 - this.cave));
     this.flakes.camVel.value.copy(this.cam.v);
     h.mesh.hideHead.value = (this.cam.mode === 'helmet' && !this.camera && !h.ragOn) || (this.scene === 'lift' && !!h.seat) ? 1 : 0;
+    this.tape.frame(dt);
     this.eng.focus.copy(h.pos);
     if (!this.noDraw) { this.guns(dt); this.spray.flush(); }
     this.audio(real, dt);

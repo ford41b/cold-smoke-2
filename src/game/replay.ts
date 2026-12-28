@@ -7,6 +7,7 @@ import { clamp, damp, lerp, smooth } from '../core/math.ts';
 import type { Judged } from './tricks.ts';
 import type { Outfit } from '../render/riderMesh.ts';
 import type { BoardArt } from '../render/boardArt.ts';
+import type { ClipTape } from './tape.ts';
 
 export const FPS = 30;
 const RING = FPS * 20;
@@ -14,7 +15,7 @@ const MATS = NB + 1;
 const FI = MATS * 12 + 8;
 
 export interface Clip {
-  id: string; kind: 'trick' | 'slam' | 'line'; name: string; score: number; day: number; season: number; hour: number; place: string; n: number; mark: number; pos: Float32Array; data: Int16Array; outfit: Outfit; art: BoardArt; ns: number; wx: { cloud: number; snow: number; fog: number };
+  id: string; kind: 'trick' | 'slam' | 'line'; name: string; score: number; day: number; season: number; hour: number; place: string; n: number; mark: number; pos: Float32Array; data: Int16Array; outfit: Outfit; art: BoardArt; ns: number; wx: { cloud: number; snow: number; fog: number }; tape?: ClipTape;
 }
 const bone = new Matrix4(), inv = new Matrix4(), tmp = new Vector3();
 
@@ -106,7 +107,7 @@ export class Replay implements System {
     const pos = new Float32Array(n * 3), data = new Int16Array(n * FI), s = this.head - n;
     for (let i = 0; i < n; i++) { const j = (s + i + RING) % RING; pos.set(this.pos.subarray(j * 3, j * 3 + 3), i * 3); data.set(this.data.subarray(j * FI, j * FI + FI), i * FI); }
     const hit = g.hud.hit;
-    const c: Clip = { id: `${g.save.day}_${Math.floor(g.now * 10)}_${kind}`, kind, name, score, day: g.save.day, season: g.day.season, hour: g.hour, place: hit?.trail.def.name ?? 'Off piste', n, mark: Math.max(0, n - Math.round(mark * FPS)), pos, data, outfit: { ...g.save.outfit }, art: { ...g.save.art }, ns: g.hero.ns, wx: { cloud: g.wx.cloud, snow: g.wx.snow, fog: g.wx.fog } };
+    const c: Clip = { id: `${g.save.day}_${Math.floor(g.now * 10)}_${kind}`, kind, name, score, day: g.save.day, season: g.day.season, hour: g.hour, place: hit?.trail.def.name ?? 'Off piste', n, mark: Math.max(0, n - Math.round(mark * FPS)), pos, data, outfit: { ...g.save.outfit }, art: { ...g.save.art }, ns: g.hero.ns, wx: { cloud: g.wx.cloud, snow: g.wx.snow, fog: g.wx.fog }, tape: g.tape.forClip(pos[0], pos[2], n, FPS) };
     pool.push(c);
     pool.sort((a, b) => b.score - a.score);
     for (const d of pool.splice(cap)) this.del(d.id);
@@ -161,6 +162,7 @@ export class Replay implements System {
     if (!this.playing) return;
     this.playing = null;
     this.back = null;
+    g.tape.play(null);
     g.hero.puppet = null;
     g.crowd.on = true;
     g.hero.mesh.setOutfit(g.save.outfit); g.hero.mesh.setArt(g.save.art);
@@ -210,6 +212,7 @@ export class Replay implements System {
     const P = this.playing;
     if (!P) return;
     this.frame(P.list[P.i], P.t);
+    this.g.tape.play(P.list[P.i], P.t * FPS);
   }
   private eye = new Vector3();
   private aim = new Vector3();

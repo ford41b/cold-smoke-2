@@ -6,6 +6,7 @@ import { RiderMesh, type Outfit } from '../render/riderMesh.ts';
 import { Folk } from '../render/folk.ts';
 import type { TrailLine } from '../world/world.ts';
 import { mulberry32 } from '../core/noise.ts';
+import { tapeOff } from '../world/tape.ts';
 import { clamp, clamp01, damp, lerp, wrapPi } from '../core/math.ts';
 
 interface Npc { t: TrailLine; s: number; off: number; base: number; amp: number; wave: number; v: number; vmax: number; ski: boolean; scale: number; seed: number; x: number; y: number; z: number; yaw: number; edge: number; n: Vector3; mesh: Slot | null; d: number; mad: number; lead: Npc | null; gap: number; stop: number; time: number }
@@ -138,7 +139,9 @@ export class Crowd implements System {
     const dx = H.x - n.x, dz = H.z - n.z, dd = dx * dx + dz * dz;
     if (dd < 14 * 14 && !n.lead) { const side = dx * -Math.cos(n.yaw) - dz * Math.sin(n.yaw); n.base += Math.sign(side || 1) * dt * 5 * (1 - Math.sqrt(dd) / 14); }
     n.base = clamp(n.base, -n.t.def.width / 2 + 2, n.t.def.width / 2 - 2);
-    const off = clamp(n.base + Math.sin(ph) * n.amp, -n.t.def.width / 2 + 1.2, n.t.def.width / 2 - 1.2);
+    // everyone else turns before the tape
+    const lo = Math.max(-n.t.def.width / 2, 0.4 - tapeOff(n.t.def.id, -1, n.s + 6, 14)), hi = Math.min(n.t.def.width / 2, tapeOff(n.t.def.id, 1, n.s + 6, 14) - 0.4);
+    const off = clamp(n.base + Math.sin(ph) * n.amp, lo + 1.2, hi - 1.2);
     const slope = (Math.cos(ph) * n.amp * Math.PI * 2) / n.wave;
     n.s += (n.v / Math.hypot(1, slope)) * dt;
     n.off += (off - n.off) * damp(5, dt);

@@ -4,6 +4,7 @@ import { bounds, jumpRange, type Feature, type Rail, type RailKind } from './fea
 import { mulberry32 } from '../core/noise.ts';
 import { clamp } from '../core/math.ts';
 import type { TrailLine } from './world.ts';
+import { tapeOff } from './tape.ts';
 
 export interface PlaceCtx {
   trail(id: string): TrailLine;
@@ -94,7 +95,8 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
       const hw = t.width / 2;
       const pick = rnd();
       if (pick < 0.5) {
-        const p = L.at(s, side * (hw - 3.2));
+        // beside a cliff the bank is built well inside the tape, never at the brink
+        const p = L.at(s, side * Math.min(hw - 3.2, Math.max(0.5, tapeOff(t.id, side, s, 12) - 4.8)));
         // side hits kick slightly back toward the run
         const a = -side * 0.12;
         const fx = p.fx * Math.cos(a) - p.fz * Math.sin(a), fz = p.fx * Math.sin(a) + p.fz * Math.cos(a);
@@ -103,7 +105,7 @@ export function placeFeatures(c: PlaceCtx): { features: Feature[]; rails: Rail[]
         const p = L.at(s, (rnd() - 0.5) * hw * 0.7);
         F.push(bounds({ id: `${t.id}_ro${k}`, kind: 'roller', x: p.x, z: p.z, fx: p.fx, fz: p.fz, h: 0.7 + rnd() * 0.6, len: 6 + rnd() * 4, width: clamp(t.width * 0.8, 10, 34), table: 0, land: 0 }));
       } else if (t.id !== 'first_light' && t.id !== 'gallery') {
-        rail(`${t.id}_log${k}`, t.id, s, side * (hw - 5), 7 + rnd() * 4, 'log', 'Trailside log', 0.42, 0.42);
+        rail(`${t.id}_log${k}`, t.id, s, side * Math.min(hw - 5, tapeOff(t.id, side, s, 12) - 3), 7 + rnd() * 4, 'log', 'Trailside log', 0.42, 0.42);
       }
       k++;
       s += 120 + rnd() * 130;

@@ -13,7 +13,7 @@ npm run dev        # live version, also reachable from a phone on the same Wi-Fi
 npm run build      # finished site in dist/
 npm run preview    # serve dist/ at http://localhost:4173
 npm run typecheck
-npm test           # 59 physics and trail tests, a few seconds
+npm test           # 71 physics, trail and tape tests, a few seconds
 ```
 
 `dist/` is plain static files and works on any web host that uses https. Offline mode and installing need https.
@@ -28,6 +28,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | `node tests/e2e/events.cjs` | Contests, races and Line Hunter run to a result |
 | `node tests/e2e/camera.cjs` | The camera stays behind and centred in turns, stops, jumps, trees and the halfpipe, and trees never hide you |
 | `node tests/e2e/rewind.cjs` | Rewind appears after crashes and big falls only, and lands you with room to stop |
+| `node tests/e2e/tape.cjs` | Cliff tape tears, stays torn, comes back after a storm or a rewind, and matches in ghosts and clips |
 | `node tests/e2e/rotate.cjs` | The picture keeps its shape when the phone turns or the browser bars move |
 | `node tests/e2e/wild.cjs` | Avalanches, caves, storm-only runs, tilt steering |
 | `node tests/e2e/season.cjs 37` | A whole season without a crash, save survives a reload |
@@ -49,6 +50,7 @@ Keyboard: A D lean, W S weight, Space load and pop, arrows spin and flip, U J O 
 
 ## What is done
 - **Feel:** edge-based board physics, seven snow surfaces that ride, sound, spray and buzz differently, tracks that last the session, ragdoll bails.
+- **Cliff tape:** orange tape in front of every edge with no safe landing; it bends, snaps, stays torn until the next storm and comes back on a rewind.
 - **Tricks:** spins, flips, corks, grabs with tweaks, rails, boxes, butters, five-part judging, flow meter, combos.
 - **Mountain:** four peaks plus a secret one, 25 trails, 12 ways up ridden in real time, village, park, halfpipe, boardercross, caves, avalanches, storms, day and season cycle, traffic, grooming, snowmaking and avalanche control.
 - **Game loop:** levels, three skill trees, 21 pieces of gear with tradeoffs, board graphic editor, daily report, Powder Days, weekly contests, leaderboards.
@@ -65,7 +67,7 @@ Keyboard: A D lean, W S weight, Space load and pop, arrows spin and flip, U J O 
 | No real brands, resorts, riders or music | Every name reviewed by hand. Not a legal search |
 
 ## Known issues and limits
-1. **Real phone frame rate is unmeasured.** This was built on a machine with no graphics card, so nothing here is a true phone reading. What was measured: game logic takes about 2.3 ms a frame (5 ms at worst 5%) on a processor slowed four times, with about 85 draw calls and 470,000 to 720,000 triangles. The quality scaler was tested against modelled phones, not real ones. **This is the first thing to check.** Turn on Settings, Picture, Show frame rate for a live readout while you ride.
+1. **Real phone frame rate is unmeasured.** This was built on a machine with no graphics card, so nothing here is a true phone reading. What was measured: game logic takes about 3 ms a frame (6 ms at worst 5%) on a processor slowed four times, with about 85 draw calls and 470,000 to 720,000 triangles. The quality scaler was tested against modelled phones, not real ones. **This is the first thing to check.** Turn on Settings, Picture, Show frame rate for a live readout while you ride.
 2. **Never run on a real iPhone or in Safari.** Only Chromium was available. Sound start, full screen and tilt permission are written to Apple's rules but untested there.
 3. **iPhones do not let web pages vibrate.** Haptics work on Android only.
 4. **iPhone may clear progress** if the game is only used in a browser tab and left alone for a week. Adding it to the Home Screen avoids that.
@@ -88,6 +90,6 @@ Keyboard: A D lean, W S weight, Space load and pop, arrows spin and flip, U J O 
 | `src/game` | Day, scoring, progression, events, lifts, avalanches, replays |
 | `src/ui` | Menus and dashboard |
 | `src/audio`, `src/input` | Sound, touch, keyboard, controller, tilt |
-| `tools` | Mountain generator, offline packager |
+| `tools` | Mountain generator, cliff tape finder (`npm run bake:tape`), offline packager |
 
 Choices and their reasons are in `DECISIONS.md`.

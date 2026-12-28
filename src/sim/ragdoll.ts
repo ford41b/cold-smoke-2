@@ -20,6 +20,8 @@ export class Ragdoll {
   speed = 0;
   spin = 0;
   onHit?: (i: number, v: number) => void;
+  /** runs before every fixed step */
+  pre?: (h: number) => void;
   private hitT = 0;
   private acc = 0;
 
@@ -63,9 +65,12 @@ export class Ragdoll {
     for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) { const o = i * 3 + a, c = (this.p[o] - this.q[o]) / h; this.q[o] = this.p[o] - (c + (v[a] - c) * k) * h; }
   }
 
+  /** change the speed of the whole body */
+  shove(dx: number, dz: number) { for (let i = 0; i < N; i++) { this.q[i * 3] -= dx / 120; this.q[i * 3 + 2] -= dz / 120; } }
+
   update(dt: number) {
     this.acc = Math.min(this.acc + dt, 0.05);
-    while (this.acc >= 1 / 120) { this.step(1 / 120); this.acc -= 1 / 120; }
+    while (this.acc >= 1 / 120) { this.pre?.(1 / 120); this.step(1 / 120); this.acc -= 1 / 120; }
   }
 
   private step(h: number) {
