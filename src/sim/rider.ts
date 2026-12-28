@@ -319,6 +319,8 @@ export class RiderSim {
     let om = es * kap * Math.max(0, vf) + pivot;
     // flat base wants to run with the snow
     om += slipAng * 3.2 * (1 - engage) * smooth(1, 6, v) * (1 - brakeIn);
+    // washing out: let the board drift back toward the line instead of spinning broadside
+    om += slipAng * 3.4 * smooth(0.22, 0.75, Math.abs(slipAng)) * (1 - brakeIn) * smooth(3, 7, v);
     // press on the tail and shove it round
     let brake = 0;
     if (brakeIn > 0 && v > 1) {

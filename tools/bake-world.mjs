@@ -108,12 +108,12 @@ function catmull(pts, step) {
 
 // ---------- pads, village, lake
 function flatten(cx, cz, rx, rz, h, soft, slopeX = 0, slopeZ = 0, keep = 0) {
-  const mn = Math.min(rx, rz), Rx = rx * (1 + soft / mn) + 8, Rz = rz * (1 + soft / mn) + 8;
+  const Rx = rx + soft + 8, Rz = rz + soft + 8;
   for (let j = clamp(Math.floor((cz - Rz) / C), 0, N - 1); j <= clamp(Math.ceil((cz + Rz) / C), 0, N - 1); j++)
     for (let i = clamp(Math.floor((cx - Rx) / C), 0, N - 1); i <= clamp(Math.ceil((cx + Rx) / C), 0, N - 1); i++) {
       const x = i * C - cx, z = j * C - cz;
       const q = Math.hypot(x / rx, z / rz);
-      const d = (q - 1) * Math.min(rx, rz);
+      const d = q > 1 ? Math.hypot(x, z) * (1 - 1 / q) : -1;
       const w = 1 - smooth(0, soft, d);
       if (w <= 0) continue;
       const id = j * N + i;
@@ -202,7 +202,7 @@ for (let pass = 0; pass < 4; pass++) {
   }
   // only re-level the core of each pad so runs can leave it at their own grade
   for (const p of PADS) { const h = p.h ?? avgH(p.x, p.z, p.r * 0.5); flatten(p.x, p.z, p.r * 0.45, p.r * 0.45, h, p.r * 0.7); }
-  flatten(VILLAGE.x, VILLAGE.z, VILLAGE.rx * 0.95, VILLAGE.rz, VILLAGE.h, 90, 0, -0.035);
+  flatten(VILLAGE.x, VILLAGE.z, VILLAGE.rx * 0.5, VILLAGE.rz * 0.75, VILLAGE.h, 40, 0, -0.035);
   flatten(LAKE.x, LAKE.z, LAKE.rx, LAKE.rz, LAKE.h, 60);
 }
 for (const t of TRAILS) for (const [id, c] of t._cells) {
@@ -285,6 +285,8 @@ for (const l of LIFTS) {
 }
 
 // ---------- maps at 8 m
+// soften the masks so bilinear sampling at 8 m never shows stair steps
+for (const m of [groom, mogul, clearing]) m.set(blur(m, N, 3));
 log('maps');
 const M = WORLD.mapN, MC = WORLD.mapCell;
 const mapA = new Uint8Array(M * M * 4), mapB = new Uint8Array(M * M * 4);
@@ -351,7 +353,7 @@ wr('height.bin', enc16(quant(H, N), N, WORLD.minH, WORLD.maxH));
 wr('back.bin', enc16(HB, BN, 1000, 4200));
 const planar = (m, n) => { const o = new Uint8Array(m.length); for (let c = 0; c < 4; c++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const id = (j * n + i) * 4 + c; o[c * n * n + j * n + i] = (m[id] - (i ? m[id - 4] : 0)) & 255; } return Buffer.from(o); };
 // quantise maps a little for size
-for (let i = 0; i < mapA.length; i++) { mapA[i] = Math.min(255, Math.round(mapA[i] / 5) * 5); mapB[i] = Math.min(255, Math.round(mapB[i] / 5) * 5); }
+for (let i = 0; i < mapA.length; i++) { mapA[i] = Math.min(255, Math.round(mapA[i] / 3) * 3); mapB[i] = Math.min(255, Math.round(mapB[i] / 4) * 4); }
 wr('mapa.bin', planar(mapA, M));
 wr('mapb.bin', planar(mapB, M));
 fs.writeFileSync('src/world/baked.json', JSON.stringify({ trails: outTrails, lifts: outLifts }));
