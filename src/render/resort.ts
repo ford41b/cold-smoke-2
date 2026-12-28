@@ -95,6 +95,7 @@ export class ResortView {
   w: World;
   r: Resort;
   private cats: Mesh[] = [];
+  private beams: Mesh[] = [];
   private carI!: import('three/webgpu').InstancedMesh;
   private carSpots: { x: number; z: number; yaw: number; t: number }[] = [];
   private stormRopes = new Map<string, import('three/webgpu').Group>();
@@ -397,7 +398,12 @@ export class ResortView {
     for (const x of [-1.75, 1.75]) { s.push().move(x, 0.08, 0.2).box(1.15, 0.75, 5).pop(); for (let k = 0; k < 11; k++) s.push().move(x, 0, -2.3 + k * 0.5).box(1.3, 0.92, 0.07).pop(); }
     s.paint(0x8c979c, { gloss: 0.6 }).push().move(0, 0.1, -3.7).tilt(-0.16).box(5.2, 1.15, 0.16).pop().paint(0x3a454b).push().move(0, 0.5, -3).box(1.2, 0.2, 1.4).pop().push().move(0, 0.35, 3.4).box(5.1, 0.55, 0.8).pop();
     const geo = s.build();
-    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(geo, solid()); this.cats.push(m); this.group.add(m); }
+    // headlights thrown on the snow in front, and a softer pool behind for the tiller
+    const beam = new THREE.PlaneGeometry(30, 38, 1, 6).rotateX(-Math.PI / 2).translate(0, 0.35, -13), bu = uv();
+    const ax = bu.x.sub(0.5).mul(2), az = bu.y, lobe = (c: number) => smoothstep(float(0.12).add(az.mul(0.4)), 0, abs(ax.sub(float(c).mul(az.mul(0.7).add(0.3)))));
+    const bi = lobe(-0.16).add(lobe(0.16)).mul(smoothstep(0.16, 0.3, az)).mul(smoothstep(1, 0.3, az)).add(smoothstep(0.5, 0, max(abs(ax).mul(1.6), abs(az.sub(0.1)).mul(3))).mul(0.35));
+    const bm = mat(vec4(vec3(1, 0.86, 0.6).mul(bi).mul(night).mul(0.62), 1), { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(geo, solid()), l = new THREE.Mesh(beam, bm); l.renderOrder = 4; m.add(l); this.beams.push(l); this.cats.push(m); this.group.add(m); }
     const g = new Solid();
     for (const [id, a, b, st] of [['woodsmoke', 120, 1250, 170], ['first_light', 200, 1500, 260], ['foundry', 60, 620, 180]] as const) {
       const t = this.w.trail(id);
@@ -466,6 +472,7 @@ export class ResortView {
         const R = new THREE.Vector3().crossVectors(F, N);
         m.makeBasis(R, N, F.clone().negate()).setPosition(p.x, y, p.z);
       } else { const x = 2706 + i * 7, z = 5143; m.makeRotationY(Math.PI).setPosition(x, this.w.heightAt(x, z), z); }
+      this.beams[i].visible = work && night.value > 0.05;
       c.matrixAutoUpdate = false;
       c.matrix.copy(m);
       c.matrixWorldNeedsUpdate = true;

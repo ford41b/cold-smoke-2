@@ -93,9 +93,9 @@ export function weatherAt(d: DayInfo, seed: number, hour: number): Weather {
     case 'bluebird': cloud = 0.06 + 0.12 * wob(0.6, p1); mist = 0.5 * smooth(10.5, 8, hour); break;
     case 'high cloud': cloud = 0.3 + 0.22 * wob(0.8, p1); break;
     case 'overcast': cloud = 0.78 + 0.18 * wob(0.7, p1); fog = 0.01 + 0.02 * wob(0.9, p2); break;
-    case 'flurries': cloud = 0.6 + 0.3 * wob(1.4, p1); snow = 0.42 * smooth(0.35, 0.85, wob(1.4, p1)); break;
-    case 'storm': cloud = 0.97; snow = 0.6 + 0.4 * wob(1.2, p1); fog = 0.03 + 0.05 * wob(1.7, p2); break;
-    case 'fog': cloud = 0.9; fog = 0.1 + 0.14 * wob(1.0, p1); mist = 0.6; break;
+    case 'flurries': cloud = 0.6 + 0.3 * wob(1.4, p1); snow = 0.42 * smooth(0.35, 0.85, wob(1.4, p1)); fog = 0.06 * snow; break;
+    case 'storm': cloud = 0.97; snow = 0.6 + 0.4 * wob(1.2, p1); fog = 0.1 + 0.12 * wob(1.7, p2); break;
+    case 'fog': cloud = 0.9; fog = 0.2 + 0.3 * wob(1.0, p1); mist = 0.6; break;
     case 'wind': cloud = 0.28 + 0.2 * wob(1, p1); break;
   }
   if (d.powderDay) { mist = 0.35 * smooth(10, 8, hour); if (d.kind === 'flurries') snow *= 0.7; }

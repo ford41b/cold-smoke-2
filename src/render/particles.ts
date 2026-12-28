@@ -119,7 +119,7 @@ export class Snowfall {
     for (let i = 0; i < s.length; i++) s[i] = Math.random();
     g.setAttribute('sd', new THREE.InstancedBufferAttribute(s, 4));
     const q = attribute('position', 'vec3'), S = attribute('sd', 'vec4');
-    const L = mix(float(16), float(46), step(0.45, S.w));
+    const L = mix(float(11), float(38), step(0.5, S.w));
     const fall = float(1.1).add(S.w.mul(0.9));
     const vel = vec3(U.wind.x, fall.negate(), U.wind.z);
     const sway = vec3(sin(U.time.mul(1.7).add(S.x.mul(40))), 0, cos(U.time.mul(1.3).add(S.z.mul(40)))).mul(0.35);
@@ -130,16 +130,17 @@ export class Snowfall {
     const rv = vel.sub(this.camVel).mul(0.016);
     const sv = rv.sub(V.mul(dot(rv, V))), sl = length(sv);
     const along = sv.div(max(sl, 0.0001)), side = normalize(cross(along, V));
-    const size = mix(0.008, 0.017, S.x).mul(float(1).add(length(rel).mul(0.022)));
+    // a few fat wet clumps among the fine stuff, and never thinner than a pixel can show
+    const size = mix(float(0.013), float(0.03), S.x.mul(S.x)).mul(float(1).add(length(rel).mul(0.05)));
     const wp = p.add(side.mul(q.x).mul(size)).add(along.mul(q.y).mul(size.add(sl.mul(0.5))));
     const m = mat(null, { transparent: true, depthWrite: false, side: THREE.DoubleSide });
     m.positionNode = wp;
     const uvv = varying(q.xy), d = length(rel);
-    const fade = varying(smoothstep(0.5, 0.36, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)).div(L)).mul(smoothstep(0.4, 1.4, d)).mul(size.div(size.add(sl.mul(0.35))).mul(0.6).add(0.4)));
+    const fade = varying(smoothstep(0.5, 0.36, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)).div(L)).mul(smoothstep(0.4, 1.4, d)).mul(size.div(size.add(sl.mul(0.3))).mul(0.45).add(0.55)));
     m.fragmentNode = T.Fn(() => {
       const r = dot(uvv, uvv);
       r.greaterThan(1).discard();
-      return vec4(display(U.sunCol.mul(0.35).add(U.ambUp).mul(0.95)), float(1).sub(r).mul(fade).mul(0.95));
+      return vec4(display(U.sunCol.mul(0.5).add(U.ambUp).mul(1.45)), float(1).sub(r).mul(fade).mul(0.95));
     })();
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;

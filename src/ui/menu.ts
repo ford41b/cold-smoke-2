@@ -131,10 +131,11 @@ export class Menu {
     this.hubT += dt;
     const t = this.hubT * (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1);
     if (night) {
-      const p = g.view.catPos(0), a = p.yaw + 2.5 + Math.sin(t * 0.05) * 0.3, x = p.x + Math.sin(a) * 17, z = p.z - Math.cos(a) * 17;
-      c.position.set(x, Math.max(g.world.heightAt(x, z) + 2, p.y + 5), z);
-      const to = Math.atan2(p.x - x, -(p.z - z)) + 0.12; // groomer sits clear of the ticket
-      c.up.set(0, 1, 0); c.lookAt(x + Math.sin(to - 0.42) * 17, p.y + 0.6, z - Math.cos(to - 0.42) * 17);
+      const p = g.view.catPos(0), a = p.yaw + Math.PI - 0.85 + Math.sin(t * 0.05) * 0.18, D = 34, x = p.x + Math.sin(a) * D, z = p.z - Math.cos(a) * D;
+      c.position.set(x, Math.max(g.world.heightAt(x, z) + 2.5, p.y + 5), z);
+      // the groomer sits in the same gap the rider has by day
+      const to = Math.atan2(p.x - x, -(p.z - z)), f = to - Math.atan(Math.tan((58 * Math.PI) / 360) * c.aspect) * 0.035;
+      c.up.set(0, 1, 0); c.lookAt(x + Math.sin(f) * D, p.y + 2.6, z - Math.cos(f) * D);
     } else {
       const v = stand(g), a = v.yaw + 2.72 + Math.sin(t * 0.045) * 0.1, D = 6.4, x = v.x + Math.sin(a) * D, z = v.z - Math.cos(a) * D;
       c.position.set(x, g.world.heightAt(x, z) + 1.3, z);

@@ -29,10 +29,10 @@ export interface Quality {
   msaa: boolean;
 }
 export const QUALITY: Record<Quality['name'], Quality> = {
-  low: { name: 'low', scale: 1, maxPx: 0.62e6, split: 1.05, detail: 0, treeNear: 26, treeMid: 170, treeFar: 700, maxFar: 7000, mask: 512, tracks: 512, particles: 420, snowfall: 1200, back: 256, npcs: 6, msaa: false },
-  medium: { name: 'medium', scale: 1.5, maxPx: 1.05e6, split: 1.25, detail: 1, treeNear: 36, treeMid: 230, treeFar: 1000, maxFar: 13000, mask: 768, tracks: 768, particles: 800, snowfall: 2400, back: 192, npcs: 9, msaa: false },
-  high: { name: 'high', scale: 2, maxPx: 1.9e6, split: 1.55, detail: 1, treeNear: 50, treeMid: 300, treeFar: 1350, maxFar: 24000, mask: 1024, tracks: 1024, particles: 1400, snowfall: 4200, back: 160, npcs: 14, msaa: true },
-  ultra: { name: 'ultra', scale: 2, maxPx: 3.6e6, split: 1.9, detail: 2, treeNear: 64, treeMid: 380, treeFar: 1700, maxFar: 36000, mask: 1024, tracks: 1024, particles: 2200, snowfall: 6500, back: 128, npcs: 18, msaa: true },
+  low: { name: 'low', scale: 1, maxPx: 0.62e6, split: 1.05, detail: 0, treeNear: 26, treeMid: 170, treeFar: 700, maxFar: 7000, mask: 512, tracks: 512, particles: 420, snowfall: 1900, back: 256, npcs: 6, msaa: false },
+  medium: { name: 'medium', scale: 1.5, maxPx: 1.05e6, split: 1.25, detail: 1, treeNear: 36, treeMid: 230, treeFar: 1000, maxFar: 13000, mask: 768, tracks: 768, particles: 800, snowfall: 3800, back: 192, npcs: 9, msaa: false },
+  high: { name: 'high', scale: 2, maxPx: 1.9e6, split: 1.55, detail: 1, treeNear: 50, treeMid: 300, treeFar: 1350, maxFar: 24000, mask: 1024, tracks: 1024, particles: 1400, snowfall: 6200, back: 160, npcs: 14, msaa: true },
+  ultra: { name: 'ultra', scale: 2, maxPx: 3.6e6, split: 1.9, detail: 2, treeNear: 64, treeMid: 380, treeFar: 1700, maxFar: 36000, mask: 1024, tracks: 1024, particles: 2200, snowfall: 9000, back: 128, npcs: 18, msaa: true },
 };
 
 export type Updatable = (dt: number, t: number) => void;

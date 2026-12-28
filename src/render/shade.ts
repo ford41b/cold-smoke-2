@@ -95,7 +95,9 @@ export const fogAt = (dir: Node, d: Node): { t: Node; c: Node } => {
   const cy = cameraPosition.y;
   const dy = dir.y.mul(d);
   const kd = U.fogK.mul(dy);
-  const f = exp(U.fogK.mul(U.fogH.sub(cy))).mul(float(1).sub(exp(kd.negate())).div(kd.add(kd.greaterThanEqual(0).select(1e-4, -1e-4))));
+  // (1 - e^-k)/k loses all its digits near k = 0 and drew a line at eye level, so use the series there
+  const flat = kd.abs().lessThan(0.05), safe = flat.select(float(1), kd);
+  const f = exp(U.fogK.mul(U.fogH.sub(cy))).mul(flat.select(float(1).sub(kd.mul(float(0.5).sub(kd.mul(1 / 6)))), float(1).sub(exp(safe.negate())).div(safe)));
   let od = U.fogDen.mul(clamp(f, 0, 40)).mul(d);
   // valley mist: a thin dense layer
   const y0 = cy.sub(U.mistH), y1 = cy.add(dy).sub(U.mistH);
