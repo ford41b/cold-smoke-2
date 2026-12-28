@@ -116,12 +116,23 @@ export function collectTrees(w: World, cx: number, cz: number, rNear: number, rM
           const d = Math.hypot(t.x - cx, t.z - cz);
           if (d > rFar) continue;
           const o = d < rNear ? near : d < rMid ? mid : far;
-          if (o === far && far.length / 6 >= maxFar) continue;
           const y = d < rMid ? w.heightAt(t.x, t.z) : t.y;
           o.push(t.x, y - 0.25, t.z, t.h * (thin === 2 ? 1.22 : 1), t.rot, t.kind);
         }
     }
-  return { near: new Float32Array(near), mid: new Float32Array(mid), far: new Float32Array(far), x: cx, z: cz };
+  let farOut: Float32Array;
+  const farN = far.length / 6;
+  if (farN > maxFar) {
+    farOut = new Float32Array(maxFar * 6);
+    const step = farN / maxFar;
+    for (let k = 0; k < maxFar; k++) {
+      const src = Math.floor(k * step) * 6, dst = k * 6;
+      for (let c = 0; c < 6; c++) farOut[dst + c] = far[src + c];
+    }
+  } else {
+    farOut = new Float32Array(far);
+  }
+  return { near: new Float32Array(near), mid: new Float32Array(mid), far: farOut, x: cx, z: cz };
 }
 
 /** Sun visibility over the range: march the height field toward the sun. */

@@ -68,8 +68,9 @@ export class Ragdoll {
   /** change the speed of the whole body */
   shove(dx: number, dz: number) { for (let i = 0; i < N; i++) { this.q[i * 3] -= dx / 120; this.q[i * 3 + 2] -= dz / 120; } }
 
+  obstacles: { hit(x: number, y: number, z: number, r: number): { nx: number; nz: number; depth: number; soft?: boolean } | null } | null = null;
   update(dt: number) {
-    this.acc = Math.min(this.acc + dt, 0.05);
+    this.acc = Math.min(this.acc + dt, 0.1);
     while (this.acc >= 1 / 120) { this.pre?.(1 / 120); this.step(1 / 120); this.acc -= 1 / 120; }
   }
 
@@ -116,7 +117,15 @@ export class Ragdoll {
         const fr = Math.max(0, 1 - mu - Math.max(0, -vn) * 2);
         q[o] = p[o] - vx * fr; q[o + 1] = p[o + 1] - vy * fr; q[o + 2] = p[o + 2] - vz * fr;
       }
-      if (i === 0 || i === 1 || i === 2 || i === 10 || i === 13 || i === 15 || i === 16) this.trees(i);
+      if (i === 0 || i === 1 || i === 2 || i === 10 || i === 13 || i === 15 || i === 16) {
+        this.trees(i);
+        const ob = this.obstacles?.hit(p[o], p[o + 1], p[o + 2], RAD[i]);
+        if (ob) {
+          p[o] += ob.nx * ob.depth; p[o + 2] += ob.nz * ob.depth;
+          const vx = p[o] - q[o], vz = p[o + 2] - q[o + 2], vn = vx * ob.nx + vz * ob.nz;
+          if (vn < 0) { q[o] = p[o] - (vx - ob.nx * vn * 1.15); q[o + 2] = p[o + 2] - (vz - ob.nz * vn * 1.15); }
+        }
+      }
     }
     const vx = (p[0] - q[0]) / h, vy = (p[1] - q[1]) / h, vz = (p[2] - q[2]) / h;
     this.speed = Math.hypot(vx, vy, vz);
