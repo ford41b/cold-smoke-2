@@ -148,7 +148,7 @@ export const SPONSORS: Sponsor[] = [
     ] },
   { id: 'grayling', name: 'Grayling & Sons', what: 'Hand-pressed since before the lifts', level: 18, rep: 240, colour: 0x8a6a48, contact: 'Old Grayling', perk: 'Heirloom 157', hello: 'My father skied to the post office. What have you done today?', signed: 'I pressed this one with my own hands. Bring it back scratched.',
     missions: [
-      { id: 'g1', title: 'All four', brief: 'Know the range before you represent it.', text: 'Ride a full run on every peak', ev: 'trail', goal: 4, cash: 600, test: (d) => yes(d.freshPeak) },
+      { id: 'g1', title: 'All four', brief: 'Know the range before you represent it.', text: 'Ride a full run on every peak', ev: 'trail', goal: 4, cash: 600, test: (d) => yes(!!d.peak) },
       { id: 'g2', title: 'The long quiet', brief: 'Cathedral, top to bottom, on your feet.', text: 'Cathedral without a bail', ev: 'trail', goal: 1, cash: 800, test: (d) => yes(d.id === 'cathedral' && !d.bails) },
       { id: 'g3', title: 'World final', brief: 'You know the one.', text: 'Win the tour final', ev: 'contest', goal: 1, cash: 1500, test: (d) => yes(d.final && d.place === 1) },
     ] },
@@ -209,6 +209,6 @@ export const FINDS: Find[] = [
   { id: 's5', kind: 'sign', x: 1920, z: 2020, name: 'Sign: HALO CLUB, MEMBERS', text: 'The club was four people.', from: 'halo_quad' },
   { id: 's6', kind: 'sign', x: 3268, z: 1990, name: 'Sign: BEWARE OF SHADE', text: 'Frostbite, before it had a name.', from: 'northlight' },
   { id: 'p1', kind: 'part', x: 3010, z: 4760, name: 'Brass lift token', text: 'Stamped THIMBLE. There is no Thimble on the map.', from: 'gondola' },
-  { id: 'p2', kind: 'part', x: 2700, z: 2600, name: 'Lift crew logbook', text: '"Greased the single. Locked the hut. Key where it always is." 14 March, a long time ago.', from: 'anvil_express' },
+  { id: 'p2', kind: 'part', x: 2700, z: 2600, name: 'Lift crew logbook', text: '"Greased the single. Locked the hut. Key where it always is." 14 March, a long time ago.', from: 'halo_quad' },
   { id: 'p3', kind: 'part', x: 4632, z: 3190, name: 'Rusted key', text: 'It was under the mat of the Lost Cabin. Of course it was.' },
 ];

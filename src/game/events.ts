@@ -71,10 +71,11 @@ export class Events implements System {
     this.g.eng.scene.add(m);
     this.gates.push(m);
   }
-  private clearGates() { for (const m of this.gates) this.g.eng.scene.remove(m); this.gates = []; }
+  private clearGates() { for (const m of this.gates) { this.g.eng.scene.remove(m); (m as Mesh).geometry?.dispose?.(); } this.gates = []; }
 
   startLine(id: string, free = false, ghost: Ghost | null = null) {
-    const g = this.g, l = LINES.find((q) => q.id === id)!;
+    const g = this.g, l = LINES.find((q) => q.id === id);
+    if (!l) return;
     this.cancel();
     if (!free) {
       const a = l.pts[0], b = l.pts[1], y = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
@@ -102,7 +103,7 @@ export class Events implements System {
   cancel() {
     const g = this.g;
     if (this.trial) { this.trial.ghost?.dispose(); this.trial = null; }
-    if (this.con) { for (const r of this.con.racers) g.eng.scene.remove(r.a.mesh.group); this.con = null; g.locked = false; g.crowd.on = true; g.hero.sim.mode = g.hero.sim.mode === 'held' ? 'snow' : g.hero.sim.mode; }
+    if (this.con) { for (const r of this.con.racers) { g.eng.scene.remove(r.a.mesh.group); r.a.mesh.dispose(); } this.con = null; g.locked = false; g.crowd.on = true; g.hero.sim.mode = g.hero.sim.mode === 'held' ? 'snow' : g.hero.sim.mode; }
     this.clearGates();
     g.hud.race(null);
     g.hud.point(null);
@@ -136,7 +137,7 @@ export class Events implements System {
       if (T.gate >= total) { this.endTrial(); return; }
     }
     let gap: string | null = null;
-    if (T.on && T.ghost) { const G = T.ghost; const ds = this.along(T, p.x, p.z) - this.along(T, G.a.pos.x, G.a.pos.z); gap = `${ds >= 0 ? '+' : '-'}${Math.abs(ds).toFixed(0)} m`; }
+    if (T.on && T.ghost) { const G = T.ghost; const ds = this.along(T, p.x, p.z) - this.along(T, G.a.pos.x, G.a.pos.z); const imp = g.save.settings.units === 'imperial'; gap = `${ds >= 0 ? '+' : '-'}${(Math.abs(ds) * (imp ? 3.28084 : 1)).toFixed(0)} ${imp ? 'ft' : 'm'}`; }
     g.hud.race({ big: g.hud.time(T.t + T.pen), sub: T.on ? (pts ? `Gate ${T.gate} of ${total - 1}` : T.name) : 'Ride through the flags', gap });
     g.hud.point({ x: nx, y: g.world.heightAt(nx, nz) + 2.2, z: nz }, pts && T.on ? '' : '', d);
   }
@@ -165,7 +166,11 @@ export class Events implements System {
       const E: Entry[] = [{ id: 'me', name: g.save.name, score: t, me: true }];
       if (foe) E.push({ id: 'foe', name: foe.who, score: foe.time }); else if (was !== undefined) E.push({ id: 'old', name: 'Your best', score: was });
       E.sort((a, b) => a.score - b.score);
-      if (foe && t < foe.time) { g.prog.xp(90); g.snd.fanfare(true); }
+      if (foe && t < foe.time) {
+        const fk = `gf_${T.id}_${foe.who}_${Math.round(foe.time * 100)}`;
+        if (!g.save.flags.includes(fk)) { g.save.flags.push(fk); g.prog.xp(90); }
+        g.snd.fanfare(true);
+      }
       r = { title: T.name, kind: foe ? 'Ghost race' : 'Against yourself', entries: E, place: 0, mine: t, unit: 'time', best, prev: was, ghost: best ? gh : loadGhost(T.id), again: () => this.startTrail(T.id, foe) };
     }
     r.place = r.entries.findIndex((e) => e.me) + 1;
@@ -198,7 +203,7 @@ export class Events implements System {
       E.push({ id, name, score: v });
     }
     const mine = g.save.events[`w${g.day.season}_${week}`];
-    if (mine) E.push({ id: 'me', name: g.save.name, score: mine, me: true });
+    if (mine !== undefined) E.push({ id: 'me', name: g.save.name, score: mine, me: true });
     return E.sort((a, b) => (kind === 'boardercross' ? a.score - b.score : b.score - a.score));
   }
   /** Where the powder day dash happens, by what you can reach. */
@@ -294,7 +299,7 @@ export class Events implements System {
       if (!r.done && r.ap.s > C.s1) r.done = C.t;
       // shoulder to shoulder
       const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.95 && d > 0.01 && Math.abs(h.pos.y - a.pos.y) < 1.2 && !h.ragOn) { const k = (0.95 - d) * 6; h.sim.vel.x += (dx / d) * k * 0.5; h.sim.vel.z += (dz / d) * k * 0.5; a.sim.vel.x -= (dx / d) * k * 0.5; a.sim.vel.z -= (dz / d) * k * 0.5; if (k > 1) g.hap.impact(0.15); }
+      if (d < 0.95 && d > 0.01 && Math.abs(h.pos.y - a.pos.y) < 1.2 && !h.ragOn) { const k = (0.95 - d) * 6, imp = k * Math.min(dt * 60, 2) * 0.5; h.sim.vel.x += (dx / d) * imp; h.sim.vel.z += (dz / d) * imp; a.sim.vel.x -= (dx / d) * imp; a.sim.vel.z -= (dz / d) * imp; if (k > 1) g.hap.impact(0.15); }
     }
     if (C.racers.length) {
       const place = 1 + C.racers.filter((r) => (r.done || r.s > s)).length;
@@ -312,8 +317,10 @@ export class Events implements System {
     C.run++;
     g.hud.race(null);
     if (C.racers.length) {
-      const f = [...C.racers].map((r) => ({ id: r.id, name: r.name, score: r.done || C.t + (C.s1 - r.s) / 15 })), E: Entry[] = [...f, { id: 'me', name: g.save.name, score: C.t, me: true }].sort((a, b) => a.score - b.score);
-      this.finish(E, C.t, 'time');
+      const myS = g_near(C.line, g, g.hero.pos.x, g.hero.pos.z);
+      const myT = myS >= C.s1 ? C.t : C.t + Math.max(0, C.s1 - myS) / 15;
+      const f = [...C.racers].map((r) => ({ id: r.id, name: r.name, score: r.done || C.t + (C.s1 - r.s) / 15 })), E: Entry[] = [...f, { id: 'me', name: g.save.name, score: myT, me: true }].sort((a, b) => a.score - b.score);
+      this.finish(E, myT, 'time');
       return;
     }
     C.mine.push(this.mineNow());
@@ -337,12 +344,33 @@ export class Events implements System {
       note = `Week board: ${ord(this.board().findIndex((e) => e.me) + 1)} of ${this.board().length}`;
     }
     if (st) {
-      E.forEach((e, i) => { const id = e.me ? 'me' : e.id; sv.tour.points[id] = (sv.tour.points[id] ?? 0) + (TOUR_PTS[i] ?? 25); });
-      const i = TOUR.indexOf(st);
-      if (place <= 5 && sv.tour.stop <= i) { sv.tour.stop = i + 1; note = i + 1 < TOUR.length ? `Through to the ${TOUR[i + 1].name}.` : place === 1 ? 'World champion.' : 'You finished the tour.'; if (i + 1 >= TOUR.length) { sv.tour.done = true; } }
-      else if (place > 5) note = 'Top five go through. You can enter again.';
-      xp = Math.round(xp * 1.5);
-      sv.rep += Math.round(20 * k + (place === 1 ? 15 : 0));
+      const i = TOUR.indexOf(st), key = `tour${g.day.season}_${st.id}`, was = sv.events[key] as number | undefined;
+      const replayed = sv.tour.stop > i;
+      if (replayed) {
+        xp = Math.round(xp * 0.4);
+        cash = Math.round(cash * 0.4);
+        note = 'Tour stop already cleared.';
+      } else {
+        if (was === undefined) {
+          E.forEach((e, idx) => { const id = e.me ? 'me' : e.id; sv.tour.points[id] = (sv.tour.points[id] ?? 0) + (TOUR_PTS[idx] ?? 25); });
+          sv.events[key] = place;
+          xp = Math.round(xp * 1.5);
+          sv.rep += Math.round(20 * k + (place === 1 ? 15 : 0));
+        } else if (place < was) {
+          // a better retry only tops up what the first try missed
+          sv.tour.points.me = (sv.tour.points.me ?? 0) + (TOUR_PTS[place - 1] ?? 25) - (TOUR_PTS[was - 1] ?? 25);
+          sv.events[key] = place;
+          const share = (q: number) => [1, 0.6, 0.4, 0.2, 0.1][Math.min(q - 1, 4)];
+          cash = Math.round(st.purse * (share(place) - share(was)));
+          xp = Math.round(xp * 0.6);
+          sv.rep += Math.round(10 * k + (place === 1 ? 15 : 0));
+        } else {
+          xp = Math.round(xp * 0.4);
+          cash = Math.round(cash * 0.4);
+        }
+        if (place <= 5) { sv.tour.stop = i + 1; note = i + 1 < TOUR.length ? `Through to the ${TOUR[i + 1].name}.` : place === 1 ? 'World champion.' : 'You finished the tour.'; if (i + 1 >= TOUR.length) { sv.tour.done = true; } }
+        else note = 'Top five go through. You can enter again.';
+      }
     }
     if (C.powder) { if (!sv.flags.includes('dash' + sv.day)) sv.flags.push('dash' + sv.day); }
     const foes = E.filter((e) => RIVALS.some((r) => r.id === e.id));
@@ -369,7 +397,14 @@ export class Events implements System {
     this.cool = 0.35;
     const p = g.hero.pos;
     for (const l of LINES) {
-      const d = Math.hypot(p.x - l.pts[0][0], p.z - l.pts[0][1]), show = lineKnown(g, l) && d < 420;
+      const d = Math.hypot(p.x - l.pts[0][0], p.z - l.pts[0][1]);
+      const avail = l.id !== 'stash' || g.save.flags.includes('secretLift');
+      if (!lineKnown(g, l) && avail && d < 40 && !g.locked && !g.hero.ragOn && g.hero.sim.speed > 1.5) {
+        g.save.spotted.push(l.id);
+        g.hud.toast(`Found: ${l.name}`, `${l.text} Gold flags mark the start.`, 'gold');
+        g.snd.chime(4); g.prog.xp(30); g.persist();
+      }
+      const show = (lineKnown(g, l) && d < 420) || (avail && d < 140);
       let f = this.flags.get(l.id);
       if (show && !f) {
         const s = new Solid(), a = l.pts[0], b = l.pts[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), rx = -(b[1] - a[1]) / L, rz = (b[0] - a[0]) / L;

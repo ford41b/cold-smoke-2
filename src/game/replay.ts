@@ -69,13 +69,17 @@ export class Replay implements System {
   update(dt: number) {
     const g = this.g, h = g.hero;
     if (g.scene !== 'ride' || dt <= 0) return;
-    if (this.slamNow) { const s = this.slamNow, R = h.rag; s.t += dt; s.spin += R.speed * dt * 0.25; s.h = Math.max(s.h, h.com.y - g.world.heightAt(h.com.x, h.com.z) - 0.8); }
-    this.acc += dt;
-    if (this.acc < 1 / FPS) return;
-    this.acc = Math.min(this.acc - 1 / FPS, 1 / FPS);
-    this.snap();
-    const p = this.pending;
-    if (p && --p.tail <= 0) { this.pending = null; this.cut(p.kind, p.name, p.score, p.at, p.mark); }
+    if (this.slamNow) {
+      if (!h.ragOn && h.sim.mode !== 'bail') this.slamNow = null;
+      else { const s = this.slamNow, R = h.rag; s.t += dt; s.spin += R.speed * dt * 0.25; s.h = Math.max(s.h, h.com.y - g.world.heightAt(h.com.x, h.com.z) - 0.8); }
+    }
+    this.acc = Math.min(this.acc + dt, 4 / FPS);
+    while (this.acc >= 1 / FPS) {
+      this.acc -= 1 / FPS;
+      this.snap();
+      const p = this.pending;
+      if (p && --p.tail <= 0) { this.pending = null; this.cut(p.kind, p.name, p.score, p.at, p.mark); }
+    }
   }
   private snap() {
     const h = this.g.hero, i = this.head, D = this.data, r = h.mesh.root, e = r.elements, o = i * FI, m = h.sim;
@@ -95,8 +99,9 @@ export class Replay implements System {
   private trick(t: Judged) {
     if (t.kind === 'butter' || t.total < 3.2) return;
     const back = clamp((t.airTime || 1.2) + 2.2, 3, 7);
-    if (this.pending && this.pending.score > t.points) return;
-    this.pending = { at: back + 1.9, tail: Math.round(1.9 * FPS), kind: 'trick', name: t.name, score: Math.round(t.total * 100), mark: 1.9 };
+    const score = Math.round(t.total * 100);
+    if (this.pending && this.pending.score > score) return;
+    this.pending = { at: back + 1.9, tail: Math.round(1.9 * FPS), kind: 'trick', name: t.name, score, mark: 1.9 };
   }
   /** Keep the last `sec` seconds. `mark` = how long ago the moment was. */
   cut(kind: Clip['kind'], name: string, score: number, sec: number, mark: number) {
@@ -138,10 +143,20 @@ export class Replay implements System {
   }
   private put(c: Clip) { try { this.db?.transaction('clips', 'readwrite').objectStore('clips').put(c); } catch { /* storage full: the clip lives until the tab closes */ } }
   private del(id: string) { try { this.db?.transaction('clips', 'readwrite').objectStore('clips').delete(id); } catch { /* ignore */ } }
-  wipe(kind?: 'slam') {
-    for (const c of kind ? this.slams : [...this.clips, ...this.slams]) this.del(c.id);
+  wipe(kind?: 'slam'): Promise<void> {
+    const list = kind ? this.slams : [...this.clips, ...this.slams];
     this.slams = [];
     if (!kind) this.clips = [];
+    if (!this.db || !list.length) return Promise.resolve();
+    return new Promise((res) => {
+      try {
+        const tx = this.db!.transaction('clips', 'readwrite'), st = tx.objectStore('clips');
+        for (const c of list) st.delete(c.id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+        tx.onabort = () => res();
+      } catch { res(); }
+    });
   }
 
   // ------------------------------------------------------------- playback
@@ -153,10 +168,12 @@ export class Replay implements System {
     g.scene = 'cut';
     g.camera = (dt) => this.cam(dt);
     g.hero.puppet = () => this.puppet();
+    g.hero.tracksOn = false;
     g.crowd.on = false; g.crowd.clear();
     this.next();
   }
   private back: { scene: Game['scene']; hour: number; x: number; z: number; yaw: number; cam: Game['camera']; wx: Game['wxHold'] } | null = null;
+  get savedHour(): number | undefined { return this.back?.hour; }
   stop() {
     const g = this.g, b = this.back;
     if (!this.playing) return;
@@ -164,10 +181,10 @@ export class Replay implements System {
     this.back = null;
     g.tape.play(null);
     g.hero.puppet = null;
+    g.hero.tracksOn = true;
     g.crowd.on = true;
     g.hero.mesh.setOutfit(g.save.outfit); g.hero.mesh.setArt(g.save.art);
     if (b) { g.scene = b.scene; g.save.hour = b.hour; g.camera = b.cam; g.wxHold = b.wx; g.wxT = 0; g.hero.place(b.x, b.z, b.yaw); g.cam.snap(g.hero); }
-    g.eng.tracks.clear();
   }
   private next() {
     const P = this.playing!, g = this.g;
@@ -179,7 +196,6 @@ export class Replay implements System {
     g.wxHold = { cloud: c.wx.cloud, snow: c.wx.snow, fog: c.wx.fog };
     g.wxT = 0;
     g.hero.mesh.setOutfit(c.outfit); g.hero.mesh.setArt(c.art);
-    g.eng.tracks.clear();
     P.onClip?.(c, P.i);
     this.frame(c, 0);
     this.cam(0);

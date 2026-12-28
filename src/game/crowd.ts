@@ -104,7 +104,7 @@ export class Crowd implements System {
       if (n.ski) { S.crossVectors(N, F).normalize(); m4.makeBasis(S, N, F.clone().addScaledVector(N, -F.dot(N)).normalize()); } else { m4.makeBasis(F.clone(), N, S.crossVectors(F, N)); }
       m4.setPosition(n.x, n.y, n.z);
       if (n.scale !== 1) m4.scale(S.set(n.scale, n.scale, n.scale));
-      (n.ski ? this.far : this.farB).put(m4);
+      (n.ski ? this.far : this.farB).put(m4, n.seed);
     }
     this.far.end(); this.farB.end();
   }

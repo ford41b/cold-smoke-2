@@ -109,7 +109,8 @@ export class Lifts {
     if (why || this.ride) return;
     const w = this.wait(id);
     g.fade(() => {
-      if (w > 0) { g.save.hour = Math.min(CLOSE - 0.02, g.save.hour + w / 60); g.hud.toast(`${w} min in line`, l.def.name); }
+      if (this.ride) return;
+      if (w > 0) { g.save.hour = Math.max(g.save.hour, Math.min(CLOSE - 0.02, g.save.hour + w / 60)); g.hud.toast(`${w} min in line`, l.def.name); }
       let i = 0;
       if (l.rope && l.def.kind !== 'tram') {
         // the carrier now coming round the bottom wheel
@@ -143,7 +144,7 @@ export class Lifts {
     if (!r || r.done) return;
     this.g.fade(() => {
       if (!this.ride) return;
-      this.g.save.hour = Math.min(CLOSE + 0.3, this.g.save.hour + Math.max(0, r.len - r.t) * CLOCK * 0.6);
+      this.g.save.hour = Math.max(this.g.save.hour, Math.min(CLOSE + 0.3, this.g.save.hour + Math.max(0, r.len - r.t) * CLOCK * 0.6));
       this.unload();
     });
   }
@@ -356,7 +357,7 @@ export class Lifts {
   private stuckT = 0;
   private walk(dt: number) {
     const g = this.g, m = g.hero.sim, p = m.pos;
-    const slow = m.mode === 'snow' && m.speed < 3.4 && !g.hero.ragOn && !g.locked && (g.world.inVillage(p.x, p.z) || Math.hypot(m.n.x, m.n.z) < 0.075);
+    const slow = m.mode === 'snow' && m.speed < 3.4 && !g.hero.ragOn && !g.locked && !g.events.trial && (g.world.inVillage(p.x, p.z) || Math.hypot(m.n.x, m.n.z) < 0.075);
     this.stuckT = slow ? this.stuckT + dt : 0;
     let best: LiftLine | null = null, bd = 700;
     if (this.stuckT > 1.4 && !this.nearLift && g.hour < CLOSE) for (const l of this.view.lines) {
@@ -371,7 +372,7 @@ export class Lifts {
 
   private prompt() {
     const g = this.g, l = (this.nearLift = this.near());
-    if (!l || g.hero.ragOn || g.hero.sim.speed > 6.5 || g.locked) { g.prompt('lift', null); return; }
+    if (!l || g.hero.ragOn || g.hero.sim.speed > 6.5 || g.locked || g.events.trial) { g.prompt('lift', null); return; }
     const why = this.closed(l.def.id), w = this.wait(l.def.id);
     if (why) { g.prompt('lift', `${l.def.name}: ${why.toLowerCase()}`, () => g.hud.toast(l.def.name, why)); return; }
     g.prompt('lift', `${l.def.kind === 'hike' ? 'Hike' : 'Ride'} ${l.def.name}${w ? `, ${w} min line` : ''}`, () => this.board(l.def.id), 'lift');
@@ -397,7 +398,7 @@ export class Lifts {
         const x = B[0] - l.dx * d + l.rx * o, z = B[1] - l.dz * d + l.rz * o;
         if ((x - g.hero.pos.x) ** 2 + (z - g.hero.pos.z) ** 2 < 2.2) continue;
         m1.makeRotationY(Math.atan2(l.dx, l.dz) + (hash2(i, 4) - 0.5) * 0.9).setPosition(x, g.world.heightAt(x, z), z);
-        (hash2(i, 12) < 0.55 ? this.qs : this.q).put(m1);
+        (hash2(i, 12) < 0.55 ? this.qs : this.q).put(m1, i + (B[0] | 0));
       }
     }
     // a few people always hanging around the village
@@ -405,7 +406,7 @@ export class Lifts {
       const x = 2838 + hash2(i, 41) * 240, z = 5152 + hash2(i, 43) * 14;
       if ((x - g.hero.pos.x) ** 2 + (z - g.hero.pos.z) ** 2 < 4) continue;
       m1.makeRotationY(hash2(i, 47) * 6.3 + Math.sin(this.view.time * 0.3 + i) * 0.3).setPosition(x, g.world.heightAt(x, z), z);
-      (i % 2 ? this.qs : this.q).put(m1);
+      (i % 2 ? this.qs : this.q).put(m1, i + 10000);
     }
     this.q.end(); this.qs.end();
   }

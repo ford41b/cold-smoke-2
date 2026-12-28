@@ -6,6 +6,7 @@ import { Solid, cable, solidInstanced } from '../render/solid.ts';
 import { Puff } from '../render/particles.ts';
 import { DANGER } from './day.ts';
 import { clamp, clamp01, lerp, smooth } from '../core/math.ts';
+import { distFmt } from '../ui/dom.ts';
 
 interface Lane { x: number; z: number; vx: number; vz: number; v: number; path: number[]; live: boolean }
 const LANES = 17, BLOCKS = 90;
@@ -50,7 +51,7 @@ export class Avalanche implements System {
   }
   private test(k: number) {
     const g = this.g, d = g.day.danger;
-    if (this.on || g.scene !== 'ride' || g.hero.ragOn || this.today >= 2 || g.locked) return;
+    if (this.on || g.scene !== 'ride' || g.hero.ragOn || this.today >= 2 || g.locked || g.events.trial) return;
     const rate = [0, 0.0004, 0.0018, 0.005, 0.012, 0.024][d] * k * this.load();
     if (rate > 0 && Math.random() < rate) this.release();
   }
@@ -60,7 +61,7 @@ export class Avalanche implements System {
     this.on = true; this.caught = false; this.t = 0; this.today++;
     w.normalAt(p.x, p.z, 8, n);
     const l = Math.hypot(n.x, n.z) || 1, dx = n.x / l, dz = n.z / l, half = 26 + g.day.danger * 5;
-    this.from = { x: p.x, z: p.z, y: p.y };
+    this.from = { x: p.x, z: p.z, y: p.y }; this.prevP = { x: p.x, z: p.z };
     this.lanes = [];
     const top: { x: number; y: number; z: number }[] = [];
     for (let i = 0; i < LANES; i++) {
@@ -77,11 +78,12 @@ export class Avalanche implements System {
     g.slow(0.7, 0.4);
     g.save.stats.slides = (g.save.stats.slides ?? 0) + 1;
   }
+  private prevP = { x: 0, z: 0 };
   private stop() {
     this.on = false;
     this.blocks.visible = false;
     this.g.env.slide = 0;
-    if (this.crown) { this.g.eng.scene.remove(this.crown); this.crown = null; }
+    if (this.crown) { this.g.eng.scene.remove(this.crown); this.crown.geometry.dispose(); (this.crown.material as any)?.dispose?.(); this.crown = null; }
     this.g.hud?.point(null);
   }
 
@@ -101,6 +103,8 @@ export class Avalanche implements System {
       return;
     }
     if (g.scene !== 'ride') { this.stop(); return; }
+    if (Math.hypot(p.x - this.prevP.x, p.z - this.prevP.z) > 60) { this.stop(); return; }
+    this.prevP.x = p.x; this.prevP.z = p.z;
     this.t += dt;
     const top = 17 + g.day.danger * 1.5;
     let near = 1e9, nx = 0, nz = 0, live = 0;
@@ -121,7 +125,7 @@ export class Avalanche implements System {
       const d = Math.hypot(L.x - p.x, L.z - p.z);
       if (d < near) { near = d; nx = L.x; nz = L.z; }
       // is the rider inside the moving snow?
-      if (!this.caught && !h.ragOn && L.v > 5 && h.sim.mode !== 'air') for (let i = Math.max(0, P_.length - 26); i < P_.length; i += 2) if (Math.hypot(P_[i] - p.x, P_[i + 1] - p.z) < 2.9) { this.bury(L); break; }
+      if (!this.caught && L.v > 5 && h.sim.mode !== 'air') for (let i = Math.max(0, P_.length - 26); i < P_.length; i += 2) if (Math.hypot(P_[i] - p.x, P_[i + 1] - p.z) < 2.9) { this.bury(L); break; }
       if (this.caught && h.ragOn && d < 24) { if (Math.random() < dt * 12) h.rag.push(L.vx * L.v * 0.7, 1.2, L.vz * L.v * 0.7, 0.3); }
     }
     this.gap = near;
@@ -145,7 +149,7 @@ export class Avalanche implements System {
     const loud = clamp01(1.15 - near / 120);
     g.env.slide = loud;
     if (loud > 0.4) { g.cam.hit(loud * dt * 14); if (Math.random() < dt * 5) g.hap.impact(loud * 0.35); }
-    if (!this.caught && near < 160) g.hud.point({ x: nx, y: w.heightAt(nx, nz) + 3, z: nz }, `Slide ${Math.round(near)} m`, near); else g.hud.point(null);
+    if (!this.caught && near < 160) g.hud.point({ x: nx, y: w.heightAt(nx, nz) + 3, z: nz }, `Slide ${distFmt(near, g.save.settings.units)}`, near); else g.hud.point(null);
     if (!live || this.t > 40 || near > 260) {
       const ran = !this.caught && Math.hypot(p.x - this.from.x, p.z - this.from.z) > 40;
       this.stop();

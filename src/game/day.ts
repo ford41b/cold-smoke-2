@@ -49,7 +49,8 @@ function raw(seed: number, day: number): { kind: WeatherKind; snow: number; wind
   const powder = wd === pd;
   if (powder) return { kind: r() < 0.5 ? 'bluebird' : 'flurries', snow: phase === 'spring' ? 24 + r() * 14 : 30 + r() * 30, wind: 2 + r() * 4, powder, phase, n };
   const q = r();
-  const next = wd + 1 === pd;
+  const nextPd = wd === 6 ? Math.floor(roll(seed + 991, week + 1)() * 7) : pd;
+  const next = wd === 6 ? nextPd === 0 : wd + 1 === pd;
   let kind: WeatherKind = q < 0.34 ? 'bluebird' : q < 0.5 ? 'high cloud' : q < 0.63 ? 'overcast' : q < 0.77 ? 'flurries' : q < 0.86 ? 'fog' : q < 0.93 ? 'wind' : 'storm';
   if (next) kind = 'storm';
   if (day === 1) kind = 'bluebird';

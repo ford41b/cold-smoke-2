@@ -54,7 +54,7 @@ export class Social implements System {
     this.plan = []; this.t = 0; this.who = null; this.duelist = null;
     g.prompt('duel', null);
     this.offers();
-    if (seats < 2 && kind !== 'gondola') return;
+    if (kind === 'tbar' || (seats < 2 && kind !== 'gondola')) return;
     if (len < 40) return;
     const roll = Math.random(), first = !g.save.stats.lifts || g.save.stats.lifts < 3;
     if (!first && roll < 0.42) {
@@ -119,6 +119,9 @@ export class Social implements System {
     s.sponsors[id].signed = true;
     const gift: Record<string, string[]> = { mudroom: ['noodle'], hollowpine: ['longshadow'], plumb: ['level'], saltbox: ['fit_ice'], ninth: ['regular'], grayling: ['heirloom'] };
     for (const q of gift[id] ?? []) if (!s.owned.includes(q)) s.owned.push(q);
+    if (id === 'ninth' && !s.arts.regular) {
+      s.arts.regular = { seed: 99, style: 8, a: 0x161a1e, b: 0xe8641b, c: 0xf4e8c8, brand: 'NINTH CHAIR', text: (s.name || 'LOCAL').toUpperCase(), stickers: 0 };
+    }
     g.prog.cash(100); g.prog.apply();
     g.snd.fanfare(true);
     g.persist();
