@@ -97,7 +97,13 @@ export class Engine {
     this.scene.add(this.forest.group);
     this.onWorker.push((m) => m.t === 'trees' && this.forest.onTrees(m.d));
     this.resize();
+    // turned phones, browser bars, full screen, split view: the picture follows the glass
+    const changed = () => { this.stale = true; };
+    new ResizeObserver(changed).observe(this.canvas);
+    for (const e of ['resize', 'orientationchange']) window.addEventListener(e, () => { changed(); setTimeout(changed, 350); });
   }
+  /** the canvas may have changed shape since the last frame */
+  private stale = false;
 
   private message(m: any) {
     if (m.t === 'normal') {
@@ -155,8 +161,11 @@ export class Engine {
     this.trackedTex.needsUpdate = true;
   }
 
+  private w = 0;
+  private h = 0;
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    this.w = w; this.h = h;
     let pr = Math.min(devicePixelRatio || 1, this.q.scale);
     const px = w * h * pr * pr;
     if (px > this.q.maxPx) pr *= Math.sqrt(this.q.maxPx / px);
@@ -187,6 +196,12 @@ export class Engine {
   }
 
   render(dt: number) {
+    // done here, not in the event, so a cleared canvas is never shown
+    if (this.stale) {
+      this.stale = false;
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+      if (w > 0 && h > 0 && (w !== this.w || h !== this.h)) this.resize();
+    }
     this.time += dt;
     U.time.value = this.time;
     const c = this.camera.position;

@@ -27,6 +27,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | `node tests/e2e/features.cjs` | Ghost links, clips, photo, lifts, collectibles, one-handed mode |
 | `node tests/e2e/events.cjs` | Contests, races and Line Hunter run to a result |
 | `node tests/e2e/rewind.cjs` | Rewind appears after crashes and big falls only, and lands you with room to stop |
+| `node tests/e2e/rotate.cjs` | The picture keeps its shape when the phone turns or the browser bars move |
 | `node tests/e2e/wild.cjs` | Avalanches, caves, storm-only runs, tilt steering |
 | `node tests/e2e/season.cjs 37` | A whole season without a crash, save survives a reload |
 | `node tests/e2e/scaler.cjs` | Quality settles on five modelled phones |
