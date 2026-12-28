@@ -32,7 +32,7 @@ export class Menu {
   constructor(g: Game, el: HTMLElement) {
     this.g = g;
     this.el = el;
-    this.made = { hub, pause: pauseScreen, map: mapScreen, locker: lockerScreen, events: eventsScreen, career: careerScreen, clips: clipsScreen, settings: settingsScreen, result: resultScreen, dayend: dayEnd, photo: photoScreen, race: raceInvite, name: nameScreen, part: careerPart, sponsor: sponsorScreen };
+    this.made = { hub, pause: pauseScreen, map: mapScreen, locker: lockerScreen, events: eventsScreen, career: careerScreen, clips: clipsScreen, settings: settingsScreen, result: resultScreen, dayend: dayEnd, photo: photoScreen, race: raceInvite, assist: assistScreen, name: nameScreen, part: careerPart, sponsor: sponsorScreen };
     this.overlay = new LiftOverlay(g, this);
     g.events.onResult = (r) => { g.slow(0.01, 1); setTimeout(() => this.open('result', r), g.manual ? 0 : 900); };
     g.hooks.action.push((a) => {
@@ -186,13 +186,11 @@ function stand(g: Game) { const t = g.world.trail('woodsmoke'), p = t.at(t.len -
 
 export function startRiding(m: Menu) {
   const g = m.g, s = g.save;
-  if (!s.tutorial) { m.ride(() => g.tut.start(() => { /* free to roam */ })); return; }
+  if (!s.tutorial) { m.ride(() => g.tut.start(() => m.open('assist'))); return; }
   m.ride(() => {
     if (s.hour < OPEN + 0.15 && !s.at) {
       // first chair: at the bottom of the quad, line forming
-      const l = g.lifts.view.line('hearth_quad'), x = l.def.bottom[0] - l.dx * 11 + l.rx * 3, z = l.def.bottom[1] - l.dz * 11 + l.rz * 3;
-      g.hero.place(x, z, Math.atan2(l.dx, -l.dz), 0);
-      g.cam.snap(g.hero);
+      g.lifts.line('hearth_quad');
     } else g.lifts.arrive(s.at || 'hearth_quad');
     g.prog.beginRun();
   });
@@ -271,6 +269,12 @@ export async function shareGhost(g: Game, d: Ghost) {
 const raceInvite: Maker = (m, d: Ghost) => {
   const g = m.g, t = g.world.trails.find((q) => q.def.id === d.id), nm = t ? t.def.name : d.id;
   return { el: div('screen dim', div('panel invite', h('h2', null, `${d.who} wants a race`), div('row', t ? mark(t.def.rating) : null, h('p', null, `${nm} in ${mmss(d.time)}. Their ghost starts when you cross the flags.`)), div('row wrap', btn('Race them', () => { g.save.tutorial = true; m.ride(() => (t ? g.events.startTrail(d.id, d) : g.events.startLine(d.id, false, d))); }, 'btn go', { 'data-first': '' }), btn('Not now', () => m.pop())))) };
+};
+/** after the first lesson: how much of it do you want to do yourself? */
+const assistScreen: Maker = (m) => {
+  const g = m.g, S = g.save.settings, pick = (a: typeof S.assist) => { S.assist = a; g.applySettings(); g.persist(); m.pop(); };
+  const row = (a: typeof S.assist, n: string, t: string, first = false) => h('button', { type: 'button', class: 'item two pickrow', onclick: () => pick(a), ...(first ? { 'data-first': '' } : {}) }, h('span', null, h('h3', null, n), h('p', null, t)), h('span', { class: 'right' }, a === 'off' ? 'x1.25' : a === 'light' ? 'x1.0' : 'x0.6'));
+  return { el: div('screen dim', div('panel invite', h('h2', null, 'How much help?'), row('full', 'Full assist', 'Holds you up, lines up landings, checks speed before jumps.'), row('light', 'Light assist', 'Balances landings a little. The rest is you.', true), row('off', 'No assist', 'Every caught edge is yours. So is every point.'), h('p', { class: 'mut' }, 'The number is your score multiplier. Change it any time in Settings.'))), back: () => pick('light') };
 };
 const nameScreen: Maker = (m, then?: () => void) => {
   const g = m.g, i = h('input', { type: 'text', maxlength: '18', 'aria-label': 'Rider name', value: g.save.name === 'Local' ? '' : g.save.name, placeholder: 'Your name', autocomplete: 'nickname' }) as HTMLInputElement;

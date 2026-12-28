@@ -57,8 +57,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .trail small { font: 400 .82rem/1.15 'Text', sans-serif; color: var(--on-2); display: block; white-space: nowrap; }
 .score { padding: .42rem .8rem .5rem; min-width: 9.2rem; }
 .score .pts { font-size: 2rem; line-height: .95; display: block; }
-.score .sub { display: flex; justify-content: space-between; align-items: baseline; font: 700 1rem/1 'Sign', sans-serif; margin-top: .1rem; color: var(--on-2); }
-.score .sub b { color: var(--gold); }
+.score .fl { display: flex; justify-content: space-between; align-items: baseline; font: 700 1rem/1 'Sign', sans-serif; margin-top: .1rem; color: var(--on-2); }
+.score .fl b { color: var(--gold); }
 .flow { display: flex; gap: 3px; margin-top: .35rem; }
 .flow i { flex: 1; height: .42rem; background: rgb(244 248 248 / .2); position: relative; overflow: hidden; border-radius: 1px; }
 .flow i::after { content: ''; position: absolute; inset: 0; background: var(--gold); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
@@ -71,7 +71,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dials .legs i { display: block; height: 100%; background: var(--good); transform-origin: 0 50%; }
 .dials .legs.hot i { background: var(--bad); }
 .use { font-size: 1.3rem; min-height: 50px; }
-#hud .tc { position: absolute; left: 50%; top: var(--pt); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .4rem; width: 46vw; }
+#hud .tc { position: absolute; left: 50%; top: var(--pt); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .4rem; width: 43vw; }
 .trick { padding: .5rem 1.1rem .55rem; text-align: center; max-width: 100%; box-sizing: border-box; }
 .trick .nm { font: 700 1.75rem/1 'Sign', sans-serif; }
 .trick .pt { font: 700 1.25rem/1 'Sign', sans-serif; color: var(--gold); margin-top: .18rem; }
@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .toast b { display: block; font: 700 1.15rem/1.05 'Sign', sans-serif; }
 .toast p { font-size: .9rem; line-height: 1.25; color: var(--on-2); margin-top: .1rem; }
 .toast.gold b { color: var(--gold); }
-.sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--pb) + 4.6rem); max-width: 56vw; background: var(--ink); padding: .4rem .9rem; border-radius: 4px; font-size: 1.05rem; line-height: 1.3; text-align: center; }
+.sub { max-width: 100%; box-sizing: border-box; background: var(--ink); padding: .4rem .9rem; border-radius: 4px; font-size: 1.05rem; line-height: 1.3; text-align: center; }
 .sub b { color: var(--gold); margin-right: .4rem; }
 .stick { position: absolute; width: 0; height: 0; }
 .stick::before { content: ''; position: absolute; width: var(--r); height: var(--r); left: calc(var(--r) / -2); top: calc(var(--r) / -2); border-radius: 50%; border: 2px solid rgb(255 255 255 / .8); box-shadow: 0 0 0 1.5px rgb(12 33 40 / .5), inset 0 0 0 1.5px rgb(12 33 40 / .5); box-sizing: border-box; }
@@ -111,7 +111,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .corners span.hold { background: var(--gold); color: var(--ink); }
 .corners span:nth-child(1) { left: var(--pl); top: 30%; } .corners span:nth-child(2) { left: var(--pl); bottom: 16%; }
 .corners span:nth-child(3) { right: var(--pr); top: 30%; } .corners span:nth-child(4) { right: var(--pr); bottom: 16%; }
-#hud.quiet .tr, #hud.quiet .tc, #hud.quiet .bc .dials, #hud.quiet .corners { display: none; }
+#hud.quiet .tr, #hud.quiet .tc > :not(.sub), #hud.quiet .bc .dials, #hud.quiet .corners { display: none; }
 .veil { position: fixed; inset: 0; background: #dfe8ec; opacity: 0; pointer-events: none; z-index: 1; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 
@@ -260,6 +260,8 @@ canvas.map { display: block; width: 100%; height: 100%; touch-action: none; }
 .partbar { position: absolute; right: var(--pr); bottom: var(--pb); }
 .partintro { position: fixed; inset: 0; background: var(--board); display: flex; flex-direction: column; justify-content: center; padding: 0 12vw; } .partintro h2 { font-size: 5rem; line-height: .9; } .partintro p { color: var(--on-2); font-size: 1.3rem; margin-top: .6rem; }
 
+.extra { display: flex; justify-content: flex-end; margin-top: .5rem; pointer-events: auto; }
+
 /* ---------------------------------------------------------------- lift ride */
 .liftui { position: absolute; inset: 0; }
 .liftui .lr { position: absolute; right: var(--pr); bottom: calc(var(--pb) + 14px); display: flex; gap: .5rem; align-items: center; }
@@ -270,7 +272,6 @@ canvas.map { display: block; width: 100%; height: 100%; touch-action: none; }
 .liftui .ticket { bottom: calc(var(--pb) + 14px); pointer-events: auto; } .ticket .x { min-width: 44px; padding: 0; color: var(--ink) !important; margin: -.4rem -.5rem -.4rem 0; background: transparent !important; }
 .ticket.board-in { animation: drop .2s ease-out; } .ticket .goal { color: #14683b; font-weight: 600; }
 #hud.onlift .trail, #hud.onlift .use { display: none; }
-#hud.onlift .sub { bottom: auto; top: calc(var(--pt) + 56px); }
 
 /* ---------------------------------------------------------------- map */
 .mapscreen { padding: 0; flex-direction: row; gap: 0; }
@@ -332,3 +333,5 @@ canvas.map { display: block; width: 100%; height: 100%; touch-action: none; }
 
 @media (max-width: 740px) { .lockbody, .locker .tabs { width: 72%; } .t-skills { width: 86%; } .tab { padding: 0 .75rem; font-size: 1.08rem; } }
 @media (prefers-reduced-motion: reduce) { .h-lean i { transform: translateX(44px); } .h-brake i { transform: translateY(44px); } .h-load i { transform: translateY(40px); } .h-spin i { transform: translateX(44px); } }
+
+.pickrow { box-shadow: inset 0 0 0 1.5px var(--paper-line); } .pickrow:focus-visible, .pickrow:active { box-shadow: inset 0 0 0 3px var(--rope); }

@@ -23,6 +23,7 @@ export class Tutorial implements System {
   private right = 0;
   private pops = 0;
   private lands = 0;
+  private fromJump = false;
   private braked = 0;
   private spun = false;
   private wait = 0;
@@ -35,26 +36,28 @@ export class Tutorial implements System {
     this.skipBtn = btn('Skip lesson', () => this.finish(true), 'btn small');
     const on = g.judge.onTrick;
     g.judge.onTrick = (t: Judged) => { on(t); if (this.on && t.kind === 'air' && (t.spin >= 180 || t.grab || t.flips)) this.spun = true; };
-    g.hooks.land.push((i) => { if (this.on && i.airTime > 0.32) this.lands++; });
+    g.hooks.land.push((i) => { if (this.on && i.airTime > 0.25 && this.fromJump) this.lands++; });
+    g.hooks.takeoff.push(() => { const p = g.hero.sim.pos; this.fromJump = g.world.features.some((f) => f.kind === 'kicker' && Math.hypot(f.x - p.x, f.z - p.z) < f.width * 0.5 + 3.5); });
     g.hooks.pop.push(() => { if (this.on) this.pops++; });
   }
 
   start(then?: () => void) {
-    const g = this.g, t = g.world.trail('cub_meadow'), p = t.at(4), q = t.at(18);
+    const g = this.g, t = g.world.trail('cub_meadow'), p = t.at(16), q = t.at(30);
     this.on = true; this.i = -1; this.time = 0; this.then = then ?? null; this.helped = 0;
-    this.left = this.right = this.pops = this.lands = this.braked = 0; this.spun = false;
+    this.left = this.right = this.pops = this.lands = this.braked = 0; this.spun = false; this.resetT = 0;
     g.scene = 'ride'; g.locked = true;
+    g.hero.sim.assist = 'full';
     g.crowd.on = false; g.crowd.clear();
     g.wxHold = { cloud: 0.12, snow: 0, fog: 0, wind: 2 };
-    g.hero.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 0.6);
+    g.hero.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 2.5);
     g.cam.snap(g.hero);
     g.prog.beginRun();
-    this.coach = new Actor(g.world, g.snow, { outfit: { ...g.hero.mesh.outfit, jacket: 0xffc93d, pants: 0x20303c, helmet: 0xffc93d, accent: 0xffffff }, art: { seed: 4, style: 3, a: 0xffc93d, b: 0xffffff, c: 0x20303c, brand: 'CUB SCHOOL' } }, 0.5);
+    this.coach = new Actor(g.world, g.snow, { outfit: { ...g.hero.mesh.outfit, jacket: 0xffc93d, pants: 0x20303c, helmet: 0xffc93d, accent: 0xffffff }, art: { seed: 4, style: 3, a: 0xffc93d, b: 0xffffff, c: 0x20303c, brand: 'CUB SCHOOL' } }, 0.8);
     this.coach.sim.assist = 'full';
     this.ap = new Autopilot(g.world, t);
     this.ap.amp = 5; this.ap.wave = 46; this.ap.offset = 1;
-    const c = t.at(17, 3);
-    this.coach.place(c.x, c.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 1);
+    const c = t.at(29, 3);
+    this.coach.place(c.x, c.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 3);
     g.eng.scene.add(this.coach.mesh.group);
     g.hud.extra.append(this.skipBtn);
     const s = g.hero.sim;
@@ -76,7 +79,11 @@ export class Tutorial implements System {
     const st = this.steps[this.i];
     if (!st) { this.finish(false); return; }
     st.enter?.();
-    g.hud.say('Marnie', g.input.usedTouch || matchMedia('(pointer: coarse)').matches ? st.say : st.keys, 60);
+    const I = g.save.settings.input;
+    let say = g.input.usedTouch || matchMedia('(pointer: coarse)').matches ? st.say : st.keys;
+    if (I.oneHand) say = say.replace(/(Left|Right) thumb/, 'Your thumb').replace(/the left thumb/, 'your thumb').replace('Pull your thumb straight back', 'Tap twice and hold');
+    else if (I.swap) say = say.replace(/Left thumb|Right thumb|the left thumb/, (q) => ({ 'Left thumb': 'Right thumb', 'Right thumb': 'Left thumb', 'the left thumb': 'the right thumb' })[q]!);
+    g.hud.say('Marnie', say, 60);
     g.hud.hint(st.hint);
   }
 
@@ -92,15 +99,17 @@ export class Tutorial implements System {
     this.coach = null; this.ap = null;
     g.locked = false; g.crowd.on = true; g.wxHold = null; g.wxT = 0;
     const first = !g.save.tutorial;
+    g.applySettings();
     g.save.tutorial = true;
     g.save.best.tutorial = Math.round(this.time);
     if (!skipped) {
       g.snd.fanfare(true);
       if (first) { g.prog.xp(120); g.prog.cash(80); }
-      g.hud.say('Marnie', 'That is all I have. The Hearthstone Quad is at the bottom, on the far side of the village. Go up. Come down. Repeat for life.', 8);
     }
     g.persist();
-    this.then?.();
+    const line = skipped ? '' : 'That is all I have. This is the Hearthstone Quad. Go up. Come down. Repeat for life.';
+    // walk over to the quad together
+    g.fade(() => { g.lifts.line('hearth_quad'); g.prog.beginRun(); if (line) g.hud.say('Marnie', line, 7); this.then?.(); }, 0.3);
   }
 
   update(dt: number) {
@@ -113,10 +122,16 @@ export class Tutorial implements System {
     // the coach keeps a dozen metres in front of you
     if (C.ragOn) C.getUp();
     const mine = g.world.nearestOn(t, h.pos.x, h.pos.z, 200), s = mine?.s ?? 0, lead = ap.s - s;
-    ap.vmax = clamp(m.speed + (13 - lead) * 0.45, 1.5, 13);
+    ap.vmax = clamp(m.speed + (10 - lead) * 0.5, 1.5, 13);
     if (lead < 38 || C.sim.speed > 2) C.step(dt, () => { Object.assign(C.input, ap.update(C.sim, 1 / 120)); });
     C.animate(dt);
     if (h.ragOn) return;
+    if (st?.id === 'jump') {
+      const j = g.world.features.find((f) => (f.id === 'ck1' || f.id === 'ck2') && (g.world.nearestOn(t, f.x, f.z, 60)?.s ?? 0) > s + 1);
+      g.hud.point(j ? { x: j.x, y: g.world.heightAt(j.x, j.z) + 1.4, z: j.z } : null, 'Jump', j ? Math.hypot(j.x - h.pos.x, j.z - h.pos.z) : 0);
+      // rode past both: another go
+      if (!j && m.mode === 'snow' && s > 150 && !this.lands) { this.again(48, 10); return; }
+    } else g.hud.point(null);
     if (st?.done() && this.t > (st.min ?? 1.2)) {
       this.wait += dt;
       if (this.wait > 0.35) { g.snd.chime(this.i); g.hap.tick(); g.hud.note(['Edge on', 'Linked', 'Ollie', 'First jump landed', 'Style', 'Stopped'][this.i]); this.next(); }
@@ -126,14 +141,22 @@ export class Tutorial implements System {
     if (s > t.len - 26 && this.on) {
       this.helped++;
       if (this.i >= 4) { this.finish(false); return; }
-      g.fade(() => {
-        const back = this.i >= 3 ? 48 : 4, p = t.at(back, this.i >= 3 ? 10 : 0), q = t.at(back + 14, this.i >= 3 ? 10 : 0);
-        h.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 4); g.cam.snap(h);
-        const c = t.at(back + 12, 4); C.place(c.x, c.z, h.yaw, 4); ap.s = back + 12;
-      });
+      this.again(this.i >= 3 ? 48 : 16, this.i >= 3 ? 10 : 0);
     }
     void damp;
   }
+  private again(back: number, off: number) {
+    const g = this.g, h = g.hero, t = g.world.trail('cub_meadow'), C = this.coach!, ap = this.ap!;
+    if (this.resetT > 0) return;
+    this.resetT = 1;
+    g.fade(() => {
+      this.resetT = 0;
+      const p = t.at(back, off), q = t.at(back + 14, off);
+      h.place(p.x, p.z, Math.atan2(q.x - p.x, -(q.z - p.z)), 4); g.cam.snap(h);
+      const c = t.at(back + 12, 4); C.place(c.x, c.z, h.yaw, 4); ap.s = back + 12;
+    });
+  }
+  private resetT = 0;
   /** seconds and step, for the automated check */
   get state() { return { on: this.on, i: this.i, time: this.time, helped: this.helped }; }
 }

@@ -319,7 +319,7 @@ export class Lifts {
     if (!r) {
       this.heli.visible = Math.hypot(cam.x - HELIPAD.x, cam.z - HELIPAD.z) < 900;
       if (this.heli.visible) { this.heli.matrixAutoUpdate = false; this.heli.matrix.makeRotationY(0.4).setPosition(HELIPAD.x, g.world.heightAt(HELIPAD.x, HELIPAD.z) + 0.1, HELIPAD.z); this.heli.matrixWorldNeedsUpdate = true; this.heliY = 0; }
-      if (g.scene === 'ride') this.prompt();
+      if (g.scene === 'ride') { this.prompt(); this.walk(dt); } else g.prompt('walk', null);
       return;
     }
     if (r.done) return;
@@ -336,6 +336,31 @@ export class Lifts {
     this.rotor.rotation.y += dt * 38;
     const fin = r.l.def.kind === 'tram' ? r.s > 0.995 : r.l.rope ? r.s > 0.996 : r.s >= 1;
     if (fin) { r.done = true; g.fade(() => { if (this.ride) this.unload(); }, 0.18); }
+  }
+
+  /** Stand at the bottom of a lift with your board pointing at it. */
+  line(id: string) {
+    const g = this.g, l = this.view.line(id), b = l.def.kind === 'heli' ? [HELIPAD.x, HELIPAD.z] : l.def.bottom;
+    const x = b[0] - l.dx * 10 + l.rx * 2.6, z = b[1] - l.dz * 10 + l.rz * 2.6;
+    g.hero.place(x, z, Math.atan2(l.dx, -l.dz), 0);
+    g.hero.sim.rest = true;
+    g.cam.snap(g.hero);
+  }
+  /** out of slope: unclip and walk */
+  private stuckT = 0;
+  private walk(dt: number) {
+    const g = this.g, m = g.hero.sim, p = m.pos;
+    const slow = m.mode === 'snow' && m.speed < 3.4 && !g.hero.ragOn && !g.locked && (g.world.inVillage(p.x, p.z) || Math.hypot(m.n.x, m.n.z) < 0.075);
+    this.stuckT = slow ? this.stuckT + dt : 0;
+    let best: LiftLine | null = null, bd = 700;
+    if (this.stuckT > 1.4 && !this.nearLift && g.hour < CLOSE) for (const l of this.view.lines) {
+      const k = l.def.kind, d = Math.hypot(p.x - l.def.bottom[0], p.z - l.def.bottom[1]);
+      if (k === 'hike' || k === 'heli' || this.closed(l.def.id) || g.world.heightAt(l.def.bottom[0], l.def.bottom[1]) > p.y + 14) continue;
+      if (d < bd) { bd = d; best = l; }
+    }
+    const to = best;
+    if (to) g.prompt('walk', `Walk to ${to.def.name}`, () => g.fade(() => { g.save.hour += bd / 4200; this.stuckT = 0; this.line(to.def.id); }), 'lift');
+    else g.prompt('walk', null);
   }
 
   private prompt() {

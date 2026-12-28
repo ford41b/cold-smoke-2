@@ -68,7 +68,7 @@ export class GhostRider {
   constructor(g: Game, d: Ghost) {
     this.g = g;
     this.d = d;
-    this.a = new Actor(g.world, g.snow, { outfit: { ...g.save.outfit, jacket: d.jacket, pants: d.pants, accent: 0xffffff }, art: { seed: 3, style: 7, a: d.jacket, b: 0xffffff, c: 0xffffff, brand: '' } }, 0.42);
+    this.a = new Actor(g.world, g.snow, { outfit: { ...g.save.outfit, jacket: d.jacket, pants: d.pants, accent: 0xffffff }, art: { seed: 3, style: 7, a: d.jacket, b: 0xffffff, c: 0xffffff, brand: '' } }, 0.62);
     this.a.tracksOn = false;
     this.n = (d.b.length - 4) / S;
     this.X = new Float32Array(this.n); this.Z = new Float32Array(this.n);

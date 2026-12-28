@@ -319,7 +319,8 @@ export class RiderMesh {
       c.assign(mix(c, mirror, lens.mul(float(1).sub(d))));
       if (this.ghost < 1) {
         const e = pow(float(1).sub(clamp(dot(Nw, V), 0, 1)), 1.6);
-        return vec4(T.pow(mix(base, vec3(0.75, 0.9, 1), 0.65), vec3(1 / 2.2)), e.mul(0.8).add(0.14).mul(this.ghost));
+        // deep glass: pale ghosts vanish against snow
+        return vec4(T.pow(mix(base, vec3(0.03, 0.22, 0.34), 0.42), vec3(1 / 2.2)), e.mul(0.45).add(0.5).mul(this.ghost));
       }
       return finish(c, wp);
     })();
@@ -369,7 +370,7 @@ export class RiderMesh {
       const sp = pow(max(dot(N, H), 0), 90).mul(gloss).mul(1.2).mul(sun);
       const F = pow(float(1).sub(clamp(dot(N, V), 0, 1)), 5).mul(0.5).add(0.03).mul(gloss);
       const o = c.add(U.sunCol.mul(sp)).add(mix(U.skyHor, U.skyZen, 0.4).mul(F));
-      if (this.ghost < 1) return vec4(vec3(0.8, 0.92, 1), 0.5 * this.ghost);
+      if (this.ghost < 1) return vec4(vec3(0.08, 0.34, 0.44), 0.85 * this.ghost);
       return finish(o, wp);
     })();
     if (this.ghost < 1) m.transparent = true;

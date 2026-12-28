@@ -18,8 +18,26 @@ function tier(saved: string): Quality['name'] {
   return phone && (cores < 8 && !/iPhone|iPad|Mac/.test(n.userAgent) || mem <= 4) ? 'medium' : 'high';
 }
 
+/** Browsers drop taps while another finger is down, and here one thumb usually is. Press buttons ourselves. */
+function multiTouchTaps(root: HTMLElement) {
+  const held = new Map<number, { b: HTMLButtonElement; x: number; y: number }>();
+  let lastT = -1e9, lastB: Element | null = null;
+  root.addEventListener('pointerdown', (e) => { const b = (e.target as Element).closest('button'); if (b && e.pointerType === 'touch') held.set(e.pointerId, { b, x: e.clientX, y: e.clientY }); }, true);
+  root.addEventListener('pointercancel', (e) => held.delete(e.pointerId), true);
+  window.addEventListener('pointerup', (e) => {
+    const q = held.get(e.pointerId);
+    held.delete(e.pointerId);
+    if (!q || q.b.disabled || !q.b.isConnected || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 24) return;
+    lastT = performance.now(); lastB = q.b;
+    q.b.click();
+  }, true);
+  // the browser's own click for the same tap, if it sends one, may now land on whatever took the button's place
+  window.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - lastT < 450 && (e as PointerEvent).pointerType !== 'mouse' && (lastB === e.target || lastB?.contains(e.target as Node) || (e.target as Element).closest?.('button'))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+
 async function boot() {
   const g = new Game(canvas, ui);
+  multiTouchTaps(ui.hud); multiTouchTaps(ui.menu);
   (window as any).game = g;
   if (q.has('manual')) g.manual = true;
   const fill = $('boot-fill'), text = $('boot-text');

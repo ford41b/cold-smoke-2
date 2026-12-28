@@ -21,7 +21,7 @@ export class Hud {
   private combo = h('span');
   private segs = [0, 1, 2, 3].map(() => h('i'));
   private flowEl = div('flow', this.segs);
-  private score = div('score board', this.pts, div('sub', this.combo, this.mult), this.flowEl);
+  private score = div('score board', this.pts, div('fl', this.combo, this.mult), this.flowEl);
   private tc = div('tc');
   private air = div('air board');
   private notes = div('notes');
@@ -46,7 +46,7 @@ export class Hud {
   private last = '';
   private trailT = 0;
   hit: TrailHit | null = null;
-  extra = div('row');
+  extra = div('extra');
   pauseBtn: HTMLButtonElement;
 
   constructor(g: Game, el: HTMLElement) {
@@ -57,12 +57,13 @@ export class Hud {
     this.useBtn = btn('', () => this.useOn?.(), 'btn go use');
     this.useBtn.hidden = true;
     const dials = div('dials board', h('span', null, this.spd, this.unit), this.legsBox, this.clock);
-    this.bc = div('bc', this.extra, this.useBtn, dials);
+    this.bc = div('bc', this.useBtn, dials);
     this.air.hidden = true;
     this.sub.hidden = this.stick.hidden = this.loadb.hidden = true;
     this.raceEl.hidden = this.ptr.hidden = true;
     this.tc.append(this.raceEl, this.air, this.notes);
-    el.append(div('tl', this.pauseBtn, this.trail), div('tr', this.score), this.tc, this.toasts, this.bc, this.sub, this.corners, this.stick, this.loadb, this.ptr, this.bigEl, this.flashEl);
+    this.tc.append(this.sub);
+    el.append(div('tl', this.pauseBtn, this.trail), div('tr', this.score, this.extra), this.tc, this.toasts, this.bc, this.corners, this.stick, this.loadb, this.ptr, this.bigEl, this.flashEl);
     this.legsBox.setAttribute('aria-label', 'Leg strength');
     g.judge.onTrick = (t) => this.showTrick(t);
     g.judge.onNote = (s, p) => this.note(s, p);
@@ -102,7 +103,7 @@ export class Hud {
     setTimeout(() => t.remove(), 2600 + body.length * 38);
   }
   say(who: string, text: string, sec = 0) {
-    if (!this.g.save.settings.subtitles && who) return;
+    if (!this.g.save.settings.subtitles && who && !this.g.tut.on) return;
     this.sub.hidden = false;
     this.sub.replaceChildren(who ? h('b', null, who) : '', text);
     this.subT = sec || 1.6 + text.length * 0.055;

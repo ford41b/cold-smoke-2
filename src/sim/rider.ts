@@ -155,6 +155,8 @@ export class RiderSim {
   bailT = 0;
   invuln = 0;
   skate = 0;
+  /** came to a stop on purpose */
+  rest = false;
 
   constructor(world: World, snow: SnowState) {
     this.world = world;
@@ -162,6 +164,7 @@ export class RiderSim {
   }
 
   place(x: number, z: number, yaw: number, speed = 0) {
+    this.rest = false;
     this.pos.x = x;
     this.pos.z = z;
     this.pos.y = this.world.heightAt(x, z);
@@ -292,7 +295,13 @@ export class RiderSim {
     // --- input shaping
     this.weight += (clamp(inp.weight, -1, 1) - this.weight) * damp(9, dt);
     const x = clamp(inp.lean, -1, 1);
-    const sx = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
+    let sx = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
+    // full assist will not let a held edge carry you round and back up the hill
+    const fall = Math.hypot(n.x, n.z);
+    if (this.assist === 'full' && fall > 0.05) {
+      const off = wrapPi(this.yaw - Math.atan2(n.x, -n.z)) * Math.sign(sx);
+      if (off < 2.6) sx *= 1 - smooth(1.15, 1.7, off);
+    }
     if (Math.abs(x) > 0.25) this.lastSide = Math.sign(x);
 
     // --- edge angle
@@ -385,7 +394,10 @@ export class RiderSim {
     if (Math.abs(vf) < 0.12 && Math.abs(gLon) < muG * G * 1.4) { at = 0; vf = 0; }
     // skating on the flats
     this.skate = 0;
-    if (inp.weight > 0.35 && v < 3.6 && Math.abs(gLon) < 1.7 && Math.abs(vs) < 1) {
+    // braked to a stop: stay put until the thumbs ask for something. Otherwise never strand anyone on a flat
+    if (inp.weight < -0.5 && v < 1.6) this.rest = true;
+    else if (v > 2.5 || inp.weight > 0.3 || Math.abs(inp.lean) > 0.3 && inp.weight > -0.4) this.rest = false;
+    if ((inp.weight > 0.35 || (!this.rest && inp.weight > -0.35)) && v < 3.6 && Math.abs(gLon) < 1.7 && Math.abs(vs) < 1) {
       this.skate = 1;
       at += 2.3 * (1 - v / 3.8) * (0.55 + 0.45 * Math.sin(this.time * 7));
     }
@@ -394,6 +406,8 @@ export class RiderSim {
     vf += at * dt;
     vs += (gLat + aLat + aLatDrag) * dt;
     if (Math.abs(vs) < 0.02 && Math.abs(gLat) < cap) vs = 0;
+    // stopped on purpose: the edge stays dug in
+    if (this.rest && v < 0.9 && fall < 0.42) { vf *= 0.8; vs *= 0.8; if (v < 0.25) { vf = 0; vs = 0; } }
     const vn1 = vn + (an - gN) * dt;
     vel.x = f.x * vf + r.x * vs + n.x * vn1;
     vel.y = f.y * vf + r.y * vs + n.y * vn1;
