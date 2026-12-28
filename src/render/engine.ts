@@ -116,11 +116,21 @@ export class Engine {
       t.needsUpdate = true;
       const old = TEX.sun.value;
       TEX.sun.value = t;
+      this.sunData = m.data;
+      this.sunN = m.n;
       old?.dispose?.();
       this.sunPending = false;
     } else for (const f of this.onWorker) f(m);
   }
   normalReady = false;
+  private sunData: Uint8Array | null = null;
+  private sunN = 0;
+  /** how much sun reaches a point, 0..1 */
+  sunAt(x: number, z: number): number {
+    if (!this.sunData) return 1;
+    const n = this.sunN, i = Math.min(n - 1, Math.max(0, Math.floor((x / WORLD.size) * n))), j = Math.min(n - 1, Math.max(0, Math.floor((z / WORLD.size) * n)));
+    return this.sunData[(j * n + i) * 4] / 255;
+  }
 
   setDay(hour: number, w: Weather, maxEl: number) {
     const l = setLight(hour, w, maxEl);

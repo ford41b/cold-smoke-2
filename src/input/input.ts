@@ -91,7 +91,15 @@ export class Input {
   get ring() { return this.radius(); }
   private radius() { return clamp(Math.min(innerWidth, innerHeight) * 0.19, 48, 92) / this.s.sens; }
 
+  /** drag to look: lifts, photo mode, menus over the 3D view */
+  lookOn = false;
+  lookX = 0;
+  lookY = 0;
+  pinch = 0;
+  private lp = new Map<number, { x: number; y: number }>();
+
   private down(e: PointerEvent) {
+    if (this.lookOn) { this.lp.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { this.el.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
     if (!this.enabled) return;
     e.preventDefault();
     if (e.pointerType === 'touch') this.usedTouch = true;
@@ -111,6 +119,14 @@ export class Input {
   }
 
   private move(e: PointerEvent) {
+    const l = this.lp.get(e.pointerId);
+    if (l) {
+      if (this.lp.size === 2) {
+        const o = [...this.lp.entries()].find((q) => q[0] !== e.pointerId)![1];
+        this.pinch += Math.hypot(e.clientX - o.x, e.clientY - o.y) - Math.hypot(l.x - o.x, l.y - o.y);
+      } else { this.lookX += e.clientX - l.x; this.lookY += e.clientY - l.y; }
+      l.x = e.clientX; l.y = e.clientY;
+    }
     const t = this.touches.get(e.pointerId);
     if (!t) return;
     e.preventDefault();
@@ -144,6 +160,7 @@ export class Input {
   }
 
   private up(e: PointerEvent, cancel: boolean) {
+    this.lp.delete(e.pointerId);
     const t = this.touches.get(e.pointerId);
     if (!t) return;
     this.touches.delete(e.pointerId);

@@ -10,6 +10,9 @@ import type { World } from '../world/world.ts';
 import { SnowState } from '../world/snow.ts';
 import type { Weather } from '../render/sky.ts';
 import { Actor } from './actor.ts';
+import { Lifts } from './lifts.ts';
+import { Resort } from '../world/resort.ts';
+import { ResortView } from '../render/resort.ts';
 import { GameCamera, CAM_MODES } from './camera.ts';
 import { Judge } from './tricks.ts';
 import { Input, type Action } from '../input/input.ts';
@@ -50,6 +53,9 @@ export class Game {
   snd = new Sound();
   music = new Music(this.snd);
   hap = new Haptics();
+  lifts!: Lifts;
+  resort!: Resort;
+  view!: ResortView;
   spray!: Spray;
   flakes!: Snowfall;
   shadow!: RiderShadow;
@@ -100,8 +106,12 @@ export class Game {
     this.flakes = new Snowfall(q.snowfall);
     this.eng.scene.add(this.spray.mesh, this.flakes.mesh);
     this.density = q.particles / 1400;
+    this.resort = new Resort(world);
+    this.view = new ResortView(world, this.resort);
+    this.eng.scene.add(this.view.group);
     this.hero = new Actor(world, this.snow, { hero: true, outfit: this.save.outfit, art: this.save.art });
     this.eng.scene.add(this.hero.mesh.group);
+    this.hero.sim.obstacles = this.resort;
     this.shadow = new RiderShadow(this.hero.mesh, q.name === 'low' ? 192 : 320);
     this.cam = new GameCamera(this.eng.camera, world);
     this.judge = new Judge(this.hero.sim);
@@ -109,6 +119,8 @@ export class Game {
     this.input.on = (a) => this.action(a);
     this.wire();
     this.hud = new Hud(this, this.ui.hud);
+    this.lifts = new Lifts(this);
+    this.systems.push(this.lifts);
     this.applySettings();
     this.startDay(false);
     this.eng.pre.push((r) => { if (this.hero.mesh.group.visible) this.shadow.render(r, this.hero.ragOn ? this.hero.com : this.hero.com); });
@@ -209,6 +221,7 @@ export class Game {
     this.eng.tracks.clear();
     this.eng.forest.resetSnow();
     this.wxT = 0;
+    this.view.storm(this.day.stormOpen);
     for (const y of this.systems) y.newDay?.();
     this.hooks.day.forEach((f) => f());
   }
@@ -236,6 +249,7 @@ export class Game {
   }
 
   /** Clock, sky and snow. */
+  private eye = 1;
   private climate(dt: number) {
     const s = this.snow, h = this.save.hour;
     this.trafT += dt * CLOCK;
@@ -255,6 +269,10 @@ export class Game {
     U.thin.value = this.day.phase === 'early' ? 0.7 - this.day.n * 0.05 : this.day.phase === 'spring' ? 0.22 : 0;
     this.eng.setDay(h, this.wx, this.day.maxEl);
     this.flakes.set(this.wx.snow);
+    // eyes adjust to a shaded slope
+    const lit = this.eng.sunAt(this.eng.camera.position.x, this.eng.camera.position.z);
+    this.eye += (lit - this.eye) * 0.09;
+    U.exposure.value *= lerp(1.42, 1, lerp(this.eye, 1, this.wx.cloud));
     this.eng.forest.snowLoad.value = clamp((this.day.phase === 'mid' ? 0.36 : 0.2) + Math.min(0.3, this.day.recent * 0.007) - warm * 0.2, 0.1, 0.62);
   }
 
@@ -270,6 +288,26 @@ export class Game {
     if (a === 'use') this.hud.pressUse();
   }
   slow(sec: number, scale = 0.35) { this.slowT = sec; this.timeScale = scale; }
+
+  /** Contextual button. Named sources so systems do not fight over it. */
+  private prompts = new Map<string, { label: string; on: () => void; ic: string }>();
+  prompt(src: string, label: string | null, on?: () => void, ic = 'flag') {
+    if (label) this.prompts.set(src, { label, on: on!, ic }); else this.prompts.delete(src);
+    const top = [...this.prompts.values()].pop();
+    this.hud.use(top?.label ?? null, top?.on, top?.ic);
+  }
+  /** a race, contest or tutorial is running: no lifts, no menus of the free hill */
+  locked = false;
+  private fading = false;
+  fade(swap: () => void, t = 0.22) {
+    if (this.manual) { swap(); return; }
+    if (this.fading) return;
+    this.fading = true;
+    this.hud.cover(() => { this.fading = false; swap(); }, t);
+  }
+  level() { return 1; }
+  award(note: string, pts: number) { this.hud.note(note, pts); }
+  stat(k: string, v: number) { this.save.stats[k] = (this.save.stats[k] ?? 0) + v; }
 
   persist() { writeSave(this.save); }
 
@@ -336,8 +374,8 @@ export class Game {
         const alt = this.input.read(h.input, dt, m.mode === 'air');
         if (m.mode === 'air') h.grabAlt = alt;
       } else if (this.scene !== 'cut') { h.input.lean = h.input.weight = h.input.crouch = 0; h.input.grab = 0; h.input.pop = false; }
-      if (!h.ragOn) h.step(dt);
       for (const s of this.systems) s.update?.(dt);
+      if (!h.ragOn && !h.seat) h.step(dt);
       if (riding) this.judge.update(dt, h.grabAlt);
       h.animate(dt);
       h.fx(dt, this.spray, this.eng.tracks, this.density);
@@ -347,8 +385,9 @@ export class Game {
     if (this.camera) this.camera(real); else this.cam.update(h, dt);
     for (const f of this.hooks.frame) f(real);
     this.hud.update(real);
+    this.view.update(dt, this.save.hour, this.eng.camera.position, this.day.phase === 'early');
     this.flakes.camVel.value.copy(this.cam.v);
-    h.mesh.hideHead.value = this.cam.mode === 'helmet' && !this.camera && !h.ragOn ? 1 : 0;
+    h.mesh.hideHead.value = (this.cam.mode === 'helmet' && !this.camera && !h.ragOn) || (this.scene === 'lift' && !!h.seat) ? 1 : 0;
     this.eng.focus.copy(h.pos);
     if (!this.noDraw) this.spray.flush();
     this.audio(real, dt);

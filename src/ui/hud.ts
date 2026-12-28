@@ -110,6 +110,16 @@ export class Hud {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.flashEl.animate([{ opacity: a }, { opacity: 0 }], { duration: 260 });
   }
+  /** dip to white-out and back; the swap happens while the view is hidden */
+  private veil = div('veil');
+  cover(swap: () => void, t = 0.22) {
+    const v = this.veil, ms = t * 1000;
+    if (!v.isConnected) document.body.append(v);
+    v.style.transition = `opacity ${ms}ms linear`;
+    void v.offsetWidth;
+    v.style.opacity = '1';
+    setTimeout(() => { swap(); setTimeout(() => { v.style.opacity = '0'; }, 60); }, ms + 20);
+  }
   quiet(v: boolean) { this.el.classList.toggle('quiet', v); }
   visible(v: boolean) { this.el.hidden = !v; }
 
