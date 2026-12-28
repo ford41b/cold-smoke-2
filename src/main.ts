@@ -35,6 +35,8 @@ function multiTouchTaps(root: HTMLElement) {
   window.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - lastT < 450 && (e as PointerEvent).pointerType !== 'mouse' && (lastB === e.target || lastB?.contains(e.target as Node) || (e.target as Element).closest?.('button'))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 
+/** set once loading has failed, so downloads still running cannot write over the message */
+let failed = false;
 async function boot() {
   const g = new Game(canvas, ui);
   multiTouchTaps(ui.hud); multiTouchTaps(ui.menu);
@@ -42,7 +44,7 @@ async function boot() {
   if (q.has('manual')) g.manual = true;
   const fill = $('boot-fill'), text = $('boot-text');
   let shown = 0;
-  const show = (p: number, what: string) => { shown = Math.max(shown, p); fill.style.transform = `scaleX(${shown.toFixed(3)})`; if (text.textContent !== what) text.textContent = what; };
+  const show = (p: number, what: string) => { if (failed) return; shown = Math.max(shown, p); fill.style.transform = `scaleX(${shown.toFixed(3)})`; if (text.textContent !== what) text.textContent = what; };
   const S = g.save.settings;
   applyLook(S);
   (window as any).applyLook = applyLook;
@@ -96,6 +98,7 @@ async function boot() {
 
 if (q.has('lab')) import('./dev/lab.ts').then((m) => m.lab(canvas, q));
 else boot().catch((e) => {
+  failed = true;
   console.error(e);
   const t = $('boot-text');
   if (t) t.textContent = !(window as any).WebGL2RenderingContext ? 'This browser has no WebGL 2, which the mountain needs. Try an up-to-date Chrome, Safari or Firefox.' : 'Something went wrong opening the mountain. Reload to try again.';

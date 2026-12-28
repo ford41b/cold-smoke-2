@@ -34,6 +34,7 @@ Browser tests need Playwright (`npm i -D playwright`, then `npx playwright insta
 | `node tests/e2e/season.cjs 37` | A whole season without a crash, save survives a reload |
 | `node tests/e2e/scaler.cjs` | Quality settles on five modelled phones |
 | `node tests/e2e/perf.cjs` | Game logic time in heavy snow |
+| `node tests/e2e/load.cjs` | A dropped download is retried, and a failed load says so (uses `dist/`) |
 | `node tests/e2e/offline.cjs` | Install, offline start and load time (uses `dist/`, so build first) |
 
 ## Controls
