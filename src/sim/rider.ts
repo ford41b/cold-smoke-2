@@ -390,7 +390,8 @@ export class RiderSim {
     // --- integrate
     let at = gLon + aLon;
     // full assist checks speed before a kicker so the landing is where you land
-    if (this.assist === 'full' && v > 6) at -= this.checkSpeed(v) * smooth(0, 3, vf);
+    // light does the same, later and softer, and lets go if you lean on the nose
+    if (v > 6 && (this.assist === 'full' || (this.assist === 'light' && inp.weight < 0.5))) at -= this.checkSpeed(v) * smooth(0, 3, vf);
     if (Math.abs(vf) < 0.12 && Math.abs(gLon) < muG * G * 1.4) { at = 0; vf = 0; }
     // skating on the flats
     this.skate = 0;
@@ -494,8 +495,8 @@ export class RiderSim {
     for (const o of [12, 30]) for (const k of this.world.featuresAt(p.x + f.x * o, p.z + f.z * o)) {
       if (k.kind !== 'kicker' || !k.design) continue;
       const dx = p.x - k.x, dz = p.z - k.z, u = dx * k.fx + dz * k.fz, q = Math.abs(-dx * k.fz + dz * k.fx);
-      const lim = k.design * 1.02;
-      if (u > -46 && u < -1 && q < k.width && f.x * k.fx + f.z * k.fz > 0.7 && v > lim) this.checkA = Math.min(7.5, (v * v - lim * lim) / (2 * Math.max(2, -u - k.len * 0.4)));
+      const lim = k.design * (this.assist === 'full' ? 1.02 : 1.06);
+      if (u > -46 && u < -1 && q < k.width && f.x * k.fx + f.z * k.fz > 0.7 && v > lim) this.checkA = Math.min(this.assist === 'full' ? 7.5 : 6, (v * v - lim * lim) / (2 * Math.max(2, -u - k.len * 0.4)));
     }
     return this.checkA;
   }
@@ -519,6 +520,7 @@ export class RiderSim {
     this.grab = 0;
     this.grabTime = 0;
     this.predictTick = 0;
+    this.wall();
     // com becomes the reference in the air; keep pos as the board
     const com = { x: this.pos.x + this.n.x * this.leg, y: this.pos.y + this.n.y * this.leg, z: this.pos.z + this.n.z * this.leg };
     this.com = com;
@@ -526,6 +528,32 @@ export class RiderSim {
     this.ev.onTakeoff?.();
   }
   com: Vec3 = { x: 0, y: 0, z: 0 };
+  /** which wall of a halfpipe this air left from: -1, 0, 1 */
+  pipe = 0;
+  /** heading the board has to match when it touches down */
+  private lineYaw = 0;
+  /** turn a straight air makes on its own between takeoff and landing */
+  private natural = 0;
+
+  /**
+   * The top metre of a real halfpipe is vertical, which a height field cannot
+   * hold. Leaving the lip turns the outward speed into height and drifts the
+   * rider back over the transition.
+   */
+  private wall() {
+    this.pipe = 0;
+    const p = this.pos, v = this.vel;
+    for (const f of this.world.featuresAt(p.x, p.z)) {
+      if (f.kind !== 'pipe') continue;
+      const dx = p.x - f.x, dz = p.z - f.z, u = dx * f.fx + dz * f.fz, q = -dx * f.fz + dz * f.fx, hw = f.width / 2;
+      const out = (-v.x * f.fz + v.z * f.fx) * Math.sign(q);
+      if (u < 4 || u > f.len - 6 || Math.abs(q) < hw - 2.8 || Math.abs(q) > hw + 2 || out < 0.6 || v.y < 0.4) continue;
+      const vy = Math.min(13, Math.sqrt(v.y * v.y + out * out * 0.8)), T = (2 * vy) / G + 0.15, want = (hw - 1.5 - Math.abs(q)) / T, k = (want - out) * Math.sign(q);
+      v.x += -f.fz * k; v.z += f.fx * k; v.y = vy;
+      this.pipe = Math.sign(q);
+      return;
+    }
+  }
 
   // ------------------------------------------------------------------ air
   private predict() {
@@ -542,7 +570,14 @@ export class RiderSim {
     this.landT = t;
     this.landPos = { x, y: w.heightAt(x, z), z };
     w.normalAt(x, z, 0.9, this.landN);
-    void vx; void vz;
+    this.lineYaw = this.along(vx, vy, vz, this.landN);
+    if (this.airTime < 0.02) this.natural = this.pipe ? wrapPi(this.lineYaw - this.yaw) : 0;
+  }
+
+  /** heading along the snow once the surface has taken the fall out of a velocity */
+  private along(vx: number, vy: number, vz: number, n: Vec3): number {
+    const d = vx * n.x + vy * n.y + vz * n.z, x = vx - n.x * d, z = vz - n.z * d;
+    return Math.hypot(x, z) > 0.8 ? Math.atan2(x, -z) : this.velYaw();
   }
 
   private airStep(inp: RiderInput, dt: number) {
@@ -551,13 +586,13 @@ export class RiderSim {
     // flicks throw the body
     if (inp.flickX || inp.flickY) {
       const fx = clamp(inp.flickX, -1, 1), fy = clamp(inp.flickY, -1, 1);
-      const m = this.flicks === 0 ? 1 : this.flicks === 1 ? 0.62 : this.flicks < 5 ? 0.42 : 0;
-      if (Math.abs(fx) > 0.35) this.spinL += Math.sign(fx) * 4.9 * m * P.spin;
+      const m = this.flicks === 0 ? 1 : this.flicks === 1 ? 0.78 : this.flicks < 5 ? 0.42 : 0;
+      if (Math.abs(fx) > 0.35) this.spinL += Math.sign(fx) * 3.35 * m * P.spin;
       if (Math.abs(fy) > 0.35) {
         if (Math.abs(this.flipL) < 0.1) this.flipYaw = Math.abs(fx) > 0.35 ? this.velYaw() + Math.sign(fx) * 0.35 : this.velYaw();
         this.flipL += Math.sign(fy) * 4.7 * m * P.flip;
       }
-      this.spinL = clamp(this.spinL, -13, 13);
+      this.spinL = clamp(this.spinL, -11, 11);
       this.flipL = clamp(this.flipL, -10.5, 10.5);
       this.flicks++;
     }
@@ -569,20 +604,20 @@ export class RiderSim {
     else this.landT = Math.max(0, this.landT - dt);
 
     let wS = this.spinL / I, wF = this.flipL / I;
-    if (this.flicks === 0 && Math.abs(this.spinL) < 1.2 && Math.abs(this.spin) < 1.6 && this.airTime > 0.08) {
+    if (this.flicks === 0 && (this.pipe !== 0 || (Math.abs(this.spinL) < 1.2 && Math.abs(this.spin) < 1.6)) && this.airTime > 0.08) {
       // nobody asked for a spin: a rider points the board back down the line
-      const rel = wrapPi(this.yaw - this.velYaw());
-      const e = wrapPi(rel - Math.round(rel / Math.PI) * Math.PI);
-      wS = wS * 0.3 - clamp(e * 7, -4.2, 4.2) * (this.assist === 'off' ? 0.6 : 1);
+      const rel = wrapPi(this.yaw - this.lineYaw);
+      // in the pipe the same foot keeps the lead, so the board comes all the way round
+      const e = this.pipe ? rel : wrapPi(rel - Math.round(rel / Math.PI) * Math.PI);
+      wS = this.pipe ? -clamp(e / Math.max(0.12, this.landT * 0.8), -6, 6) : wS * 0.3 - clamp(e * 7, -4.2, 4.2) * (this.assist === 'off' ? 0.6 : 1);
     }
     // spot the landing: bend the last part of the rotation toward a clean angle
     const T = this.landT;
-    if (this.assist !== 'off' && T > 0.03 && this.airTime > 0.12) {
+    if (this.assist !== 'off' && T > 0.03 && this.airTime > 0.12 && !(this.pipe && this.flicks === 0)) {
       const full = this.assist === 'full';
       const hor = full ? 1.3 : 0.7;
       if (T < hor) {
-        const vy = this.velYaw();
-        const rel = wrapPi(this.yaw - vy);
+        const rel = wrapPi(this.yaw - this.lineYaw);
         const end = rel + wS * T;
         const tgt = Math.round(end / Math.PI) * Math.PI;
         const err = tgt - end;
@@ -668,13 +703,13 @@ export class RiderSim {
     if (vn < -0.2 && this.airTime < 0.3) return; // still leaving
     const tilt = Math.abs(wrapPi(this.flip));
     const vt = Math.hypot(vel.x + n.x * vn, vel.y + n.y * vn, vel.z + n.z * vn);
-    const rel = wrapPi(this.yaw - this.velYaw());
+    const rel = wrapPi(this.yaw - this.along(vel.x, vel.y, vel.z, n));
     const yawErr = Math.min(Math.abs(rel), Math.PI - Math.abs(rel));
     const switched = Math.abs(rel) > Math.PI / 2;
     const P = this.p;
     const tol = P.land * (this.assist === 'full' ? 1.5 : this.assist === 'light' ? 1.15 : 0.92);
     const soft = clamp01(this.surf.powder / 0.3);
-    const vMax = (8.6 + 3.6 * soft + (this.crouch - 0.3) * 1.2) * P.cliff * (this.assist === 'full' ? 1.45 : this.assist === 'light' ? 1.12 : 1);
+    const vMax = (9.7 + 3.2 * soft + (this.crouch - 0.3) * 1.2) * P.cliff * (this.assist === 'full' ? 1.45 : this.assist === 'light' ? 1.12 : 1);
     const height = Math.max(0, this.peak - this.takeoff.y);
     const dist = Math.hypot(this.pos.x - this.takeoff.x, this.pos.z - this.takeoff.z);
     const big = this.airTime > 0.5 || Math.abs(this.spin) > 1.1 || Math.abs(this.flip) > 1;
@@ -687,7 +722,13 @@ export class RiderSim {
       else if (this.grab && this.grabBlend > 0.75 && vn > 3.5 && this.assist === 'off') bail = 'landing';
     }
     const grade: LandGrade = yawErr < 13 * DEG * tol && tilt < 17 * DEG * tol && vn < vMax * 0.72 ? 'perfect' : yawErr < 30 * DEG * tol && tilt < 34 * DEG * tol && vn < vMax * 0.9 ? 'clean' : 'sketchy';
-    const info: LandInfo = { grade, yawErr, tiltErr: tilt, vn, airTime: this.airTime, height, dist, spin: this.spin, flip: this.flip, switchLanding: switched !== this.switchStance };
+    let spun = this.spin;
+    if (this.pipe) {
+      // wall to wall is a straight air; a full turn on top of it is what riders call a 540
+      spun -= this.natural;
+      if (Math.abs(spun) > 4.6 && spun * this.natural > 0) spun += Math.sign(spun) * Math.PI;
+    }
+    const info: LandInfo = { grade, yawErr, tiltErr: tilt, vn, airTime: this.airTime, height, dist, spin: spun, flip: this.flip, switchLanding: switched !== this.switchStance };
     this.lastLand = info;
     if (bail) { this.pos.y = h; this.n = n; this.bail(bail); return; }
     this.mode = 'snow';

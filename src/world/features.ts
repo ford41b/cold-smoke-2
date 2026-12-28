@@ -3,6 +3,10 @@
 import { clamp01, smooth } from '../core/math.ts';
 
 export type FeatureKind = 'kicker' | 'hip' | 'pipe' | 'drop' | 'pillow' | 'roller' | 'sidehit' | 'quarter';
+/** how far a landing is cut below the hill, and the length it takes to come back up */
+const digOf = (f: { land: number }) => Math.min(2.4, f.land * 0.062);
+const runout = (f: { land: number }) => 3 + digOf(f) * 11;
+
 export interface Feature {
   id: string;
   kind: FeatureKind;
@@ -47,7 +51,7 @@ export function bounds(f: Omit<Feature, 'cx' | 'cz' | 'r'>): Feature {
     case 'kicker':
     case 'hip':
       u0 = -f.len;
-      u1 = f.table + f.land;
+      u1 = f.table + f.land + runout(f);
       hw += 3;
       break;
     case 'pipe':
@@ -92,7 +96,8 @@ export function featureHeight(f: Feature, x: number, z: number): number {
   switch (f.kind) {
     case 'kicker':
     case 'hip': {
-      if (u < -f.len || u > f.table + f.land) return 0;
+      const out = runout(f);
+      if (u < -f.len || u > f.table + f.land + out) return 0;
       const hw = f.width / 2;
       if (u <= 0) {
         const m = 1 - smooth(hw, hw + 1.6, av);
@@ -101,7 +106,7 @@ export function featureHeight(f: Feature, x: number, z: number): number {
         return f.h * Math.pow(t, 1.8) * m;
       }
       // a flat deck, a round knuckle, then a landing dug steeper than the hill
-      const deck = f.h * 0.82, dig = Math.min(2.4, f.land * 0.062), hold = 0.86;
+      const deck = f.h * 0.82, dig = digOf(f);
       const m = 1 - smooth(hw + 1.5, hw + 5, av);
       if (m <= 0) return 0;
       if (u < 0.8) {
@@ -111,12 +116,12 @@ export function featureHeight(f: Feature, x: number, z: number): number {
       }
       if (u < f.table) return deck * m;
       const t = (u - f.table) / f.land;
-      if (t < hold) {
-        const q = t / hold;
-        const s = q < 0.14 ? (q * q) / 0.28 : q - 0.07;
-        return (deck - ((deck + dig) * s) / 0.93) * m;
+      if (t < 1) {
+        const q = t < 0.12 ? (t * t) / 0.24 : t - 0.06;
+        return (deck - ((deck + dig) * q) / 0.94) * m;
       }
-      return -dig * (1 - smooth(hold, 1, t)) * m;
+      // then a long run-out, so nobody is launched off the end of their own landing
+      return -dig * (1 - smooth(0, 1, (u - f.table - f.land) / out)) * m;
     }
     case 'pipe': {
       if (u < -2 || u > f.len + 2) return 0;

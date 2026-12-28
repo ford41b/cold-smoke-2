@@ -452,8 +452,12 @@ export class Game {
     }
   }
 
+  private good_ = { x: 0, z: 0, yaw: 0, t: 0 };
   private rescue(dt: number) {
-    const h = this.hero;
+    const h = this.hero, p = h.sim.pos, k = this.good_;
+    // never let a bad number take the day down with it
+    if (!Number.isFinite(p.x + p.y + p.z + h.sim.vel.x + h.sim.vel.y + h.sim.vel.z + h.sim.yaw)) { h.input.lean = h.input.weight = h.input.crouch = 0; h.place(k.x, k.z, k.yaw, 2); this.cam.snap(h); }
+    else if ((k.t -= dt) <= 0 && h.sim.mode === 'snow') { k.x = p.x; k.z = p.z; k.yaw = h.sim.yaw; k.t = 1; }
     if (!h.ragOn) return;
     this.bailHold += dt;
     const slow = h.rag.speed < 1.1 && this.bailHold > 1.1;

@@ -210,7 +210,7 @@ export class Events implements System {
     const id = o.trail ?? (o.powder ? this.dash().def.id : kind === 'boardercross' ? 'rattler' : kind === 'freeride' ? (g.level() >= 14 ? 'smoke_signal' : g.level() >= 11 ? 'north_chute' : g.level() >= 8 ? 'corona' : 'lantern') : 'foundry');
     const t = g.world.trail(id), f = (q: string) => { const F = g.world.features.find((z) => z.id === q)!; return g.world.nearestOn(t, F.x, F.z, 90)!; };
     let s0 = 6, s1 = t.len - 55, off = 0;
-    if (kind === 'bigair') { const k = f('fk3'); s0 = k.s - 62; s1 = k.s + 62; off = k.off; }
+    if (kind === 'bigair') { const k = f('fk3'); s0 = k.s - 57; s1 = k.s + 62; off = k.off; }
     if (kind === 'slopestyle') off = -13;
     if (kind === 'halfpipe') { const k = f('pipe'); s0 = k.s - 12; s1 = k.s + 162; off = k.off; }
     const seed = g.save.seed + g.save.day * 13 + (o.stop ? o.stop.level * 101 + (g.save.stats['try_' + o.stop.id] ?? 0) * 7 : 3);
@@ -266,7 +266,7 @@ export class Events implements System {
         C.state = 'run';
         g.hud.big('Go'); g.snd.tone('square', 1040, 1040, 0.07, 0.005, 0.3); g.snd.clunk(1); g.hap.impact(0.4);
         const go = (a: Actor, v: number) => { a.sim.mode = 'snow'; a.sim.vel.x = Math.sin(a.sim.yaw) * v; a.sim.vel.z = -Math.cos(a.sim.yaw) * v; };
-        go(h, 3.2);
+        go(h, C.kind === 'bigair' ? 9.5 : 3.2);
         for (const r of C.racers) go(r.a, 2.6 + r.skill);
       }
       for (const r of C.racers) r.a.animate(dt);
@@ -300,7 +300,7 @@ export class Events implements System {
       const place = 1 + C.racers.filter((r) => (r.done || r.s > s)).length;
       g.hud.race({ big: g.hud.time(C.t), sub: `${ord(place)} of ${C.racers.length + 1}`, gap: null });
     } else g.hud.race({ big: this.mineNow().toFixed(1), sub: `Run ${C.run + 1} of ${C.runs}`, gap: null });
-    const finished = s > C.s1 && !!hit, stuck = C.t > 6 && h.sim.speed < 0.4 && !h.ragOn && (C.kind === 'bigair' ? s > C.s1 - 50 : false);
+    const finished = s > C.s1 && !!hit, stuck = C.t > 6 && h.sim.speed < 0.4 && !h.ragOn && C.kind === 'bigair';
     if (!finished && !stuck && C.t < 420) return;
     this.scoreRun();
   }
