@@ -384,10 +384,10 @@ export class Lifts {
       const B = l.def.bottom;
       if ((B[0] - c.x) ** 2 + (B[1] - c.z) ** 2 > 230 * 230) continue;
       const n = Math.round(clamp((this.wait(l.def.id) + 1.2) * 5 * Math.max(0.3, b), 0, 70));
-      const phase = ((l.t / (l.gear?.gap ?? 12)) % 1) * 0.9;
+      const phase = ((l.t / (l.gear?.gap || 12)) % 1) * 0.9;
       for (let i = 0; i < n; i++) {
         const lane = i % 3, row = Math.floor(i / 3), d = 6 + row * 1.9 - phase * 1.9 + hash2(i, 3) * 0.5;
-        const o = (lane - 1) * 1.25 + (l.gear ? 0 : 3) + (hash2(i, 9) - 0.5) * 0.3 + (l.gear ? l.gear.gauge / 2 : 0);
+        const o = (lane - 1) * 1.25 + (l.gear ? 0 : 3) + (hash2(i, 9) - 0.5) * 0.3 + (l.gear?.gauge ?? 4) / 2;
         const x = B[0] - l.dx * d + l.rx * o, z = B[1] - l.dz * d + l.rz * o;
         if ((x - g.hero.pos.x) ** 2 + (z - g.hero.pos.z) ** 2 < 2.2) continue;
         m1.makeRotationY(Math.atan2(l.dx, l.dz) + (hash2(i, 4) - 0.5) * 0.9).setPosition(x, g.world.heightAt(x, z), z);
